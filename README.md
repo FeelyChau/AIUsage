@@ -7,8 +7,8 @@
 <h4 align="center">Your AI quota command center</h4>
 
 <p align="center">
-  Track quotas, costs, and accounts across 11+ AI coding subscriptions.<br>
-  Native macOS menu-bar dashboard with burn-rate predictions.
+  Personal macOS menu-bar dashboard tracking quotas, costs, and accounts
+  across 11+ AI coding subscriptions, with burn-rate predictions.
 </p>
 
 <p align="center">
@@ -21,21 +21,7 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-0ea5e9?style=flat-square"></a>
 </p>
 
-<p align="center">
-  <img src="docs/images/dashboard-overview_en.png" alt="Charge dashboard" width="100%">
-</p>
-
 ---
-
-## Table of Contents
-
-- [Features](#features)
-- [Preview](#preview)
-- [Install](#install)
-- [Acknowledgements](#acknowledgements)
-- [Sponsor](#sponsor)
-- [Support the Author](#support-the-author)
-- [License](#license)
 
 ## Features
 
@@ -49,30 +35,7 @@
 | **Remote Backend** | Optional remote mode: run `QuotaServer` on another machine and read all quotas from there |
 | **Credential Vault** | All managed credentials stored in the macOS Keychain |
 
-## Preview
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/dashboard-overview_en.png" alt="Dashboard"></td>
-    <td width="50%"><img src="docs/images/provider-monitoring_en.png" alt="Provider monitoring"></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>Dashboard</strong></td>
-    <td align="center"><strong>Provider & Multi-account Monitoring</strong></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/proxy-stats_en.png" alt="Usage stats"></td>
-    <td width="50%" align="center"><img src="docs/images/menu_bar_en.png" alt="Menu bar" width="80%"></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>Usage Stats (Claude & Codex)</strong></td>
-    <td align="center"><strong>Menu Bar</strong></td>
-  </tr>
-</table>
-
-## Install
-
-### Build from source
+## Build
 
 Requirements: macOS 14+, Xcode 16+.
 
@@ -92,31 +55,12 @@ swift run QuotaServer --host 0.0.0.0 --port 4318
 
 Then in Charge: **Settings → Data & Refresh → Remote**, point it at the server.
 
-## Acknowledgements
+## Architecture
 
-Inspired by [`CodexBar`](https://github.com/steipete/CodexBar) and [`Quotio`](https://github.com/nguyenphutrong/quotio).
+- `AIUsage/` — SwiftUI app (views, models, refresh coordinator)
+- `QuotaBackend/` — SwiftPM package: provider engines, normalizers, `QuotaServer` executable
 
-## Sponsor
-
-<p align="center">
-  <a href="https://sucloud.vip">
-    <img src="docs/images/sucloud-logo.png" alt="Sucloud" width="180">
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://sucloud.vip"><strong>Sucloud</strong></a> — AI API aggregation platform with 500+ models.<br>
-  Full modality coverage (text, image, video, audio) including Claude, GPT, Gemini and more.<br>
-  RMB payment supported, no overseas card required.
-</p>
-
-## Support the Author
-
-If Charge helps you, consider buying the author a coffee. Your support helps keep the project maintained and improved.
-
-<p align="center">
-  <img src="docs/images/donate-qrcode.jpg" alt="Donation QR code" width="220">
-</p>
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## License
 
