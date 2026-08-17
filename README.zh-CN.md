@@ -1,67 +1,55 @@
 <p align="center">
-  <img src="docs/images/app-icon.png" alt="AIUsage 图标" width="128">
+  <img src="docs/images/app-icon.png" alt="Charge 图标" width="128">
 </p>
 
-<h1 align="center">AIUsage</h1>
+<h1 align="center">Charge</h1>
 
-<h4 align="center">AI 订阅一站式看板</h4>
-
-<p align="center">
-  额度、费用、多账号、Claude Code 代理，尽在掌控。<br>
-  内置 Claude Code 代理，接入任意 OpenAI 兼容模型。
-</p>
+<h4 align="center">您的 AI 额度指挥中心</h4>
 
 <p align="center">
-  <a href="README.md">English</a> · <strong>中文说明</strong>
+  一个仪表盘管理 11+ 家 AI 编程订阅的额度、费用与账号。<br>
+  macOS 原生菜单栏应用，支持耗尽预警配色。
 </p>
 
 <p align="center">
-  <a href="https://github.com/sylearn/AIUsage/releases"><img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-111827?style=flat-square&logo=apple&logoColor=white"></a>
+  <strong>中文说明</strong> · <a href="README.md">English</a>
+</p>
+
+<p align="center">
+  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-111827?style=flat-square&logo=apple&logoColor=white">
   <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-Native-f97316?style=flat-square&logo=swift&logoColor=white">
-  <a href="https://github.com/sylearn/AIUsage/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/sylearn/AIUsage?style=flat-square&color=22c55e&label=release"></a>
   <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/badge/license-Apache%202.0-0ea5e9?style=flat-square"></a>
-  <a href="https://github.com/sylearn/AIUsage/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/sylearn/AIUsage?style=flat-square&color=f59e0b"></a>
-  <a href="https://github.com/sylearn/AIUsage/releases"><img alt="下载量" src="https://img.shields.io/github/downloads/sylearn/AIUsage/total?style=flat-square&color=6366f1&label=downloads"></a>
 </p>
 
 <p align="center">
-  <sup>赞助商</sup><br>
-  <a href="https://sucloud.vip">
-    <img src="docs/images/sucloud-logo.png" alt="Sucloud" width="180">
-  </a><br>
-  <sub>500+ AI 模型 · 文本/图像/视频/音频全模态覆盖 · 顶级模型全接入 · 按量计费</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/dashboard-overview.png" alt="AIUsage 仪表盘" width="100%">
+  <img src="docs/images/dashboard-overview.png" alt="Charge 仪表盘" width="100%">
 </p>
 
 ---
 
 ## 目录
 
-- [功能](#功能)
-- [界面预览](#界面预览)
+- [功能特性](#功能特性)
+- [预览](#预览)
 - [安装](#安装)
-- [代理](#代理)
 - [致谢](#致谢)
-- [赞助商](#赞助商)
+- [赞助](#赞助)
 - [支持作者](#支持作者)
 - [许可证](#许可证)
 
-## 功能
+## 功能特性
 
 | 功能 | 说明 |
 | --- | --- |
-| **11+ AI 服务商** | Codex、Copilot、Cursor、Antigravity、Kiro、Warp、Gemini CLI、Droid、Claude Code、Kimi、MiniMax — 一个看板搞定 |
-| **多账号管理** | 同一服务商多个账号独立刷新，一键切换 CLI 活跃账号 |
-| **用量统计** | 统一汇总 Claude/Codex 代理归档与仅统计 Token 的 Codex 非代理会话：按模型拆分费用与 Token，趋势曲线、多时段分析，可按来源聚合查看 |
-| **Claude Code 代理** | 用 Claude Code 跑 DeepSeek、GPT、Ollama 等任意 OpenAI 兼容模型；Anthropic 透传模式记录用量 |
-| **Codex 代理** | 把 Codex CLI 指向任意 OpenAI 兼容上游；订阅账号与 API 节点统一切换器，外科式合并 `config.toml` |
-| **菜单栏快览** | 多账号状态栏图标 + 配额/费用指标，快览弹窗含摘要统计、彩色进度条、费用追踪 |
-| **凭证保险库** | macOS Keychain 安全存储 |
+| **11 家配额服务商** | Codex、Copilot、Cursor、Antigravity、Kiro、Warp、Gemini CLI、Kimi Code、MiniMax Token Plan、GLM、Droid —— 一个仪表盘全掌握 |
+| **多账号管理** | 每个服务商可挂多个账号，独立刷新，一键切换当前 CLI 账号 |
+| **耗尽预警配色** | 按服务商开启：颜色按「剩余额度 vs 剩余时间」预测额度*能否撑到重置*，而非单纯剩余档位 —— 绿色＝消耗不快于时间；黄色＝额度落后时间 10 个百分点内；红色＝按当前节奏会用尽 |
+| **本地 Token 账本** | 解析 Claude Code 与 Codex 本地会话日志统计费用/Token —— 按模型趋势、分时段分析，无需联网 |
+| **菜单栏** | 多账号状态栏图标（可固定）、额度/费用指标、弹出面板带 5 小时环形指示 |
+| **远程后端** | 可选远程模式：在另一台机器运行 `QuotaServer`，本机读取全部额度数据 |
+| **钥匙串保险库** | 所有托管凭据存入 macOS 钥匙串 |
 
-## 界面预览
+## 预览
 
 <table>
   <tr>
@@ -73,70 +61,42 @@
     <td align="center"><strong>服务商与多账号监控</strong></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/Claude-Code-Proxy-1.png" alt="Claude Code 代理节点管理"></td>
-    <td width="50%"><img src="docs/images/Claude-Code-Proxy-2.png" alt="Claude Code 代理配置"></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>Claude Code 代理 · 节点管理</strong></td>
-    <td align="center"><strong>Claude Code 代理 · 配置</strong></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/Codex-Proxy-stats.png" alt="Codex 代理"></td>
     <td width="50%"><img src="docs/images/proxy-stats.png" alt="用量统计"></td>
+    <td width="50%" align="center"><img src="docs/images/menu_bar.png" alt="菜单栏" width="80%"></td>
   </tr>
   <tr>
-    <td align="center"><strong>Codex 代理 · 节点与订阅</strong></td>
     <td align="center"><strong>用量统计（Claude 与 Codex）</strong></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="docs/images/menu_bar.png" alt="菜单栏" width="50%"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><strong>菜单栏</strong></td>
+    <td align="center"><strong>菜单栏</strong></td>
   </tr>
 </table>
 
 ## 安装
 
-从 [Releases](https://github.com/sylearn/AIUsage/releases) 页面下载 `.dmg` 或 `.zip`。
+### 从源码构建
 
-## 代理
+环境要求：macOS 14+、Xcode 16+。
 
-AIUsage 内置两套相互独立的代理 —— 分别面向 **Claude Code** 与 **Codex（Codex CLI）**，各自支持节点管理、用量记录与统一切换器。
+```bash
+git clone <你的仓库地址> charge
+cd charge
+open AIUsage.xcodeproj
+# 选择 "Charge" scheme，构建运行（⌘R）
+```
 
-### Claude Code 代理
+可选 —— 无头运行后端引擎用于远程模式：
 
-将 Claude Code CLI 接入任意 OpenAI 兼容模型，或透明记录 Anthropic API 用量。
+```bash
+cd QuotaBackend
+swift run QuotaServer --host 0.0.0.0 --port 4318
+```
 
-| 模式 | 说明 |
-|------|------|
-| **OpenAI 代理** | Claude API → OpenAI 格式转换，支持 DeepSeek、GPT、Azure、Ollama 等 |
-| **Anthropic 透传** | 请求原样转发，记录输入/输出/缓存 Token，精确追踪费用 |
-
-**快速开始：** 打开 AIUsage → Claude Code 代理 → 新建节点 → 配置 → 激活。`~/.claude/settings.json` 自动更新。
-
-### Codex 代理
-
-把 Codex CLI 指向任意 OpenAI 兼容上游（Responses API），并在**订阅账号**与 **API 节点**之间一处切换 —— 两者互斥，任意时刻只有一个身份生效。
-
-| 能力 | 说明 |
-|------|------|
-| **OpenAI 兼容上游** | 让 Codex CLI 走任意 `responses` 兼容端点 |
-| **统一切换器** | 订阅账号（`~/.codex/auth.json`）与 API 节点（`config.toml`）一个开关统一切换 |
-| **外科式合并** | 向 `~/.codex/config.toml` 注入受管理块、保留你的原有配置；通用配置片段 + 节点级 TOML 覆盖 |
-| **cc-switch 一键同步** | 从本地 cc-switch 一键导入 Codex 供应商（上游 / 模型 / Key），保真保留 `model_reasoning_effort`、`mcp_servers` 等配置；确定性 ID 去重，重复同步不建重复节点（与 Claude 对称） |
-
-**快速开始：** 打开 AIUsage → Codex 代理 → 新建节点（或选择订阅账号）→ 配置 → 激活。`~/.codex/config.toml` 自动合并。已用 cc-switch？点工具栏「同步 cc-switch」一键导入。
-
-Claude Code 与 Codex 的用量、计费、缓存和归档细节见 [docs/USAGE_AND_BILLING.md](docs/USAGE_AND_BILLING.md)。
-
----
+然后在 Charge 中：**设置 → 数据与刷新 → 远程**，填入服务器地址。
 
 ## 致谢
 
-灵感参考自 [`CodexBar`](https://github.com/steipete/CodexBar) 与 [`Quotio`](https://github.com/nguyenphutrong/quotio)。
+灵感来自 [`CodexBar`](https://github.com/steipete/CodexBar) 与 [`Quotio`](https://github.com/nguyenphutrong/quotio)。
 
-## 赞助商
+## 赞助
 
 <p align="center">
   <a href="https://sucloud.vip">
@@ -145,28 +105,18 @@ Claude Code 与 Codex 的用量、计费、缓存和归档细节见 [docs/USAGE_
 </p>
 
 <p align="center">
-  <a href="https://sucloud.vip"><strong>Sucloud</strong></a> — 为国内开发者提供稳定高效的 AI 生产力基座。<br>
-  500+ 模型全模态覆盖（文本/图像/视频/音频），Claude、GPT、Gemini 等顶级模型全部接入。<br>
-  人民币充值，无需海外卡，0.7¥ = $1 超高性价比。
-</p>
-
-<p align="center">
-  <img alt="模型" src="https://img.shields.io/badge/500%2B%20模型-全模态覆盖-6366f1?style=flat-square">
-  <img alt="费率" src="https://img.shields.io/badge/0.7%C2%A5%20%3D%20%241-按量计费-22c55e?style=flat-square">
-  <img alt="福利" src="https://img.shields.io/badge/%240.2-注册即送-f59e0b?style=flat-square">
+  <a href="https://sucloud.vip"><strong>Sucloud</strong></a> —— 500+ 模型的 AI API 聚合平台。<br>
+  覆盖文本、图像、视频、音频全模态，包含 Claude、GPT、Gemini 等。<br>
+  支持人民币付款，无需境外卡。
 </p>
 
 ## 支持作者
 
-如果 AIUsage 对你有帮助，欢迎请作者喝一杯咖啡。你的支持会帮助项目持续维护与改进。
+如果 Charge 对你有帮助，可以考虑请作者喝杯咖啡，支持项目持续维护和改进。
 
 <p align="center">
-  <img src="docs/images/donate-qrcode.jpg" alt="打赏二维码" width="220">
+  <img src="docs/images/donate-qrcode.jpg" alt="赞助二维码" width="220">
 </p>
-
-## 友链
-
-- [Linux.do 社区](https://linux.do)
 
 ## 许可证
 
