@@ -413,6 +413,7 @@ struct ProviderPickerView: View {
         case "kimi": return Color(red: 0.09, green: 0.51, blue: 1.0)
         case "kiro": return .purple
         case "codex": return .indigo
+        case "glm": return Color(red: 0.078, green: 0.722, blue: 0.651)
         case "droid": return .yellow
         case "minimax": return Color(red: 0.886, green: 0.087, blue: 0.494)
         case "warp": return .pink
@@ -502,6 +503,7 @@ private struct SourceSelectionCard: View {
         case "kimi": return Color(red: 0.09, green: 0.51, blue: 1.0)
         case "kiro": return .purple
         case "codex": return .indigo
+        case "glm": return Color(red: 0.078, green: 0.722, blue: 0.651)
         case "droid": return .yellow
         case "minimax": return Color(red: 0.886, green: 0.087, blue: 0.494)
         case "warp": return .pink

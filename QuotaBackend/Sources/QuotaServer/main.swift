@@ -11,18 +11,8 @@ setbuf(stderr, nil)
 // MARK: - QuotaServer Entry Point
 // Usage: swift run QuotaServer [--port 4318] [--host 0.0.0.0]
 //
-// Claude Code Proxy (optional):
-//   Set environment variables to enable proxy:
-//     OPENAI_API_KEY=sk-xxx       (required)
-//     OPENAI_BASE_URL=https://... (optional, defaults to https://api.openai.com)
-//     OPENAI_API_MODE=chat_completions|responses (optional, defaults to chat_completions)
-//     BIG_MODEL=gpt-4o            (optional, maps to opus)
-//     MIDDLE_MODEL=gpt-4o         (optional, maps to sonnet)
-//     SMALL_MODEL=gpt-4o-mini     (optional, maps to haiku)
-//     ANTHROPIC_API_KEY=sk-ant-.. (optional, for client auth)
-//
-//   Then use Claude Code with:
-//     ANTHROPIC_BASE_URL=http://127.0.0.1:4318 claude
+// 仅提供 provider 用量查询（GET /api/dashboard、GET /api/provider/:id、/api/providers），
+// 不再提供 Claude Code / Codex 代理转发能力——用量统计由 AIUsage 通过本地 JSONL 完成。
 
 let args = parseArgs()
 let host = args["host"] ?? "127.0.0.1"
@@ -30,34 +20,7 @@ let port = Int(args["port"] ?? "4318") ?? 4318
 
 startupLog.info("QuotaServer starting on \(host):\(port)")
 
-// Load proxy configuration from environment.
-// PROXY_TARGET=codex 时启用 Codex 代理（/v1/responses），并禁用 Claude 代理以避免端口/语义冲突。
-let codexConfig = CodexProxyConfiguration.loadFromEnvironment()
-let proxyConfig = codexConfig == nil ? ClaudeProxyConfiguration.loadFromEnvironment() : nil
-
-if let cfg = proxyConfig {
-    let modeStr = cfg.mode == .anthropicPassthrough ? "passthrough" : "openai-convert"
-    let apiStr = cfg.mode == .openaiConvert ? cfg.openAIUpstreamAPI.rawValue : "n/a"
-    startupLog.info("Claude Code Proxy: enabled (mode=\(modeStr), upstream_api=\(apiStr), upstream=\(cfg.upstreamBaseURL, privacy: .private))")
-} else {
-    startupLog.info("Claude Code Proxy: disabled")
-}
-
-if let codexCfg = codexConfig {
-    startupLog.info("Codex Proxy: enabled (upstream_api=\(codexCfg.openAIUpstreamAPI.rawValue), upstream=\(codexCfg.upstreamBaseURL, privacy: .private))")
-} else {
-    startupLog.info("Codex Proxy: disabled")
-}
-
-var httpsConfig: HTTPSConfig?
-if ProcessInfo.processInfo.environment["ENABLE_HTTPS"] == "1",
-   let tlsPath = ProcessInfo.processInfo.environment["TLS_IDENTITY_PATH"] {
-    let httpsPort = Int(ProcessInfo.processInfo.environment["HTTPS_PORT"] ?? "") ?? (port + 1)
-    httpsConfig = HTTPSConfig(port: httpsPort, identityPath: tlsPath)
-    startupLog.info("HTTPS: enabled on port \(httpsPort)")
-}
-
-let server = QuotaHTTPServer(host: host, port: port, proxyConfig: proxyConfig, codexConfig: codexConfig, httpsConfig: httpsConfig)
+let server = QuotaHTTPServer(host: host, port: port)
 try await server.run()
 
 private func parseArgs() -> [String: String] {

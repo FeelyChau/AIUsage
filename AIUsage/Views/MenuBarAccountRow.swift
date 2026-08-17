@@ -1,9 +1,9 @@
 import SwiftUI
 import QuotaBackend
 
-// MARK: - Account Row (with multi-window quota bars)
-// 菜单栏单个账号行：状态点 / 主副标签 / 会员徽章 / 剩余百分比或月费 / 激活切换，
-// 以及（非费用类、有窗口时）多窗口配额条。拆出以控制 MenuBarView 文件规模。
+// MARK: - Account Row
+// 菜单栏单个账号行：左侧 5h Ring（签名元素） + 邮箱/会员/账户标签 +
+// 右侧操作（Active 徽章 / Switch 按钮）+ 重置倒计时角标。
 
 struct MenuBarAccountRow: View {
     let entry: ProviderAccountEntry
@@ -14,16 +14,15 @@ struct MenuBarAccountRow: View {
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var activationManager: ProviderActivationManager
     @ObservedObject private var settings = AppSettings.shared
-    @Environment(\.colorScheme) private var colorScheme
     @State private var isHovered = false
 
     private var isActive: Bool { activationManager.isActiveAccount(entry) }
     private var canActivate: Bool { activationManager.canActivateProvider(providerId) && !isActive }
-    private var remainingPercent: Double? { entry.liveProvider?.remainingPercent }
     private var isCostProvider: Bool { entry.liveProvider?.category == ProviderCategory.localCost }
     private var costMonthUsd: Double? { entry.liveProvider?.costSummary?.month?.usd }
     private var windows: [QuotaWindow] { entry.liveProvider?.windows ?? [] }
-    @State private var isWindowsExpanded = false
+    private var fiveHourWindow: QuotaWindow? { windows.first { $0.label == "5h Window" } }
+    private var primaryRemainingPercent: Double? { entry.liveProvider?.remainingPercent }
 
     private var isPinnedToStatusBar: Bool {
         if isCostProvider {
@@ -49,40 +48,223 @@ struct MenuBarAccountRow: View {
         entry.liveProvider?.membershipLabel?.nilIfBlank
     }
 
-    private var membershipColor: Color {
-        membershipBadgeTint(for: membershipBadge)
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            accountHeader
-
-            if !isCostProvider && !windows.isEmpty {
-                quotaWindowBars
+        HStack(alignment: .center, spacing: MenuBarTheme.space4) {
+            // 5h Ring（签名元素）或成本图标
+            if isCostProvider {
+                costIcon
+            } else if let window = fiveHourWindow {
+                MenuBarQuotaRing(
+                    window: window,
+                    accent: accentColor,
+                    size: 38,
+                    lineWidth: 4,
+                    paceModeEnabled: settings.isQuotaPaceColorEnabled(providerId: providerId)
+                )
+            } else if let percent = primaryRemainingPercent {
+                // 没有 5h 窗口的 provider（如 Warp/Kiro）—— 退化为单百分比圆形指示
+                fallbackPercentBadge(percent: percent)
+            } else {
+                statusBadge
             }
+
+            // 主体：标签 + 副信息 + 重置角标
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Text(primaryLabel)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(MenuBarTheme.textPrimary)
+                        .lineLimit(1)
+
+                    if let badge = membershipBadge {
+                        membershipPill(badge)
+                    }
+
+                    if isPinnedToStatusBar {
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(accentColor.opacity(0.7))
+                            .rotationEffect(.degrees(45))
+                    }
+                }
+
+                if let secondary = secondaryLabel {
+                    Text(secondary)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(MenuBarTheme.textTertiary)
+                        .lineLimit(1)
+                }
+
+                if !isCostProvider, let window = fiveHourWindow {
+                    ResetPill(resetAt: window.resetAt, compact: true)
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            // 右侧：Active 徽章 / Switch 按钮 / 成本数字
+            trailingAccessory
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, MenuBarTheme.space3 + 2)
+        .padding(.vertical, MenuBarTheme.space3)
         .background(
-            RoundedRectangle(cornerRadius: 7)
+            RoundedRectangle(cornerRadius: MenuBarTheme.radiusMd, style: .continuous)
                 .fill(rowBackground)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 7)
-                .strokeBorder(isPinnedToStatusBar ? accentColor.opacity(0.25) : Color.clear, lineWidth: 1)
+            RoundedRectangle(cornerRadius: MenuBarTheme.radiusMd, style: .continuous)
+                .strokeBorder(isPinnedToStatusBar ? accentColor.opacity(0.28) : MenuBarTheme.borderSubtle, lineWidth: 0.5)
         )
         .onHover { isHovered = $0 }
         .onTapGesture { if canActivate { performActivation() } }
         .contextMenu { pinContextMenu }
     }
 
-    private var rowBackground: Color {
-        if isPinnedToStatusBar {
-            return isHovered
-                ? accentColor.opacity(colorScheme == .dark ? 0.14 : 0.10)
-                : accentColor.opacity(colorScheme == .dark ? 0.08 : 0.05)
+    // MARK: - Trailing
+
+    @ViewBuilder
+    private var trailingAccessory: some View {
+        if isCostProvider, let usd = costMonthUsd {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(MenuBarHelpers.formatCostCompact(usd))
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(MenuBarTheme.accent)
+                Text(L("this month", "本月"))
+                    .font(.system(size: 8.5, weight: .medium))
+                    .foregroundStyle(MenuBarTheme.textTertiary)
+            }
+        } else if isActive && activationManager.canActivateProvider(providerId) {
+            activePill
+        } else if canActivate {
+            switchButton
         }
-        return isHovered ? Color.primary.opacity(0.06) : Color.clear
+    }
+
+    private var costIcon: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(MenuBarTheme.bgCard)
+                .frame(width: 38, height: 38)
+            Image(systemName: "creditcard.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(MenuBarTheme.accent)
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(MenuBarTheme.borderSubtle, lineWidth: 0.5)
+        )
+    }
+
+    private var statusBadge: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(MenuBarTheme.bgCard)
+                .frame(width: 38, height: 38)
+            Circle()
+                .fill(entry.isConnected ? MenuBarTheme.success : MenuBarTheme.textMuted)
+                .frame(width: 8, height: 8)
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(MenuBarTheme.borderSubtle, lineWidth: 0.5)
+        )
+    }
+
+    private func fallbackPercentBadge(percent: Double) -> some View {
+        let tone: Color = {
+            if settings.isQuotaPaceColorEnabled(providerId: providerId),
+               let live = entry.liveProvider,
+               let window = live.windows.first(where: { $0.remainingPercent != nil }),
+               let level = QuotaPaceEvaluator.level(
+                   remainingPercent: percent,
+                   windowLabel: window.label,
+                   resetAt: window.resetAt
+               ) {
+                return level.solidColor
+            }
+            return QuotaTone.color(for: percent)
+        }()
+        return ZStack {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(MenuBarTheme.bgCard)
+                .frame(width: 38, height: 38)
+            VStack(spacing: 0) {
+                Text("\(Int(percent))")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(tone)
+                Text("%")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(MenuBarTheme.textTertiary)
+            }
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(MenuBarTheme.borderSubtle, lineWidth: 0.5)
+        )
+    }
+
+    // MARK: - Membership pill
+
+    private func membershipPill(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 8, weight: .bold, design: .rounded))
+            .tracking(0.3)
+            .textCase(.uppercase)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1.5)
+            .background(MenuBarTheme.accent.opacity(0.85))
+            .clipShape(Capsule(style: .continuous))
+    }
+
+    private var activePill: some View {
+        HStack(spacing: 3) {
+            Circle()
+                .fill(MenuBarTheme.success)
+                .frame(width: 5, height: 5)
+            Text(L("Active", "活跃"))
+                .font(.system(size: 9, weight: .bold, design: .rounded))
+                .tracking(0.3)
+                .textCase(.uppercase)
+                .foregroundStyle(MenuBarTheme.success)
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(
+            Capsule(style: .continuous)
+                .fill(MenuBarTheme.success.opacity(0.14))
+        )
+    }
+
+    private var switchButton: some View {
+        Button {
+            performActivation()
+        } label: {
+            Text(L("Switch", "切换"))
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(accentColor)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(accentColor.opacity(0.16))
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Background / actions
+
+    private var rowBackground: Color {
+        if isHovered {
+            return MenuBarTheme.bgCardHigh
+        }
+        if isPinnedToStatusBar {
+            return accentColor.opacity(0.06)
+        }
+        return MenuBarTheme.bgCard
     }
 
     @ViewBuilder
@@ -108,155 +290,6 @@ struct MenuBarAccountRow: View {
             if ids.contains(entry.id) { ids.remove(entry.id) } else { ids.insert(entry.id) }
             settings.menuBarPinnedQuotaAccountIds = ids
         }
-    }
-
-    // MARK: - Account Header
-
-    private var accountHeader: some View {
-        HStack(spacing: 8) {
-            if isCostProvider {
-                statusDot(color: entry.isConnected ? .orange : .gray)
-            } else if remainingPercent == nil {
-                if entry.isConnected {
-                    statusDot(color: entry.liveProvider?.status == .error ? .orange : .green)
-                } else {
-                    statusDot(color: .gray)
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(primaryLabel)
-                        .font(.system(size: 12, weight: .medium))
-                        .lineLimit(1)
-
-                    if let badge = membershipBadge {
-                        Text(badge)
-                            .font(.system(size: 8, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1.5)
-                            .background(membershipColor.opacity(0.85))
-                            .clipShape(Capsule())
-                    }
-
-                    if isPinnedToStatusBar {
-                        Image(systemName: "pin.fill")
-                            .font(.system(size: 7))
-                            .foregroundStyle(accentColor.opacity(0.5))
-                            .rotationEffect(.degrees(45))
-                    }
-                }
-
-                if let secondary = secondaryLabel {
-                    Text(secondary)
-                        .font(.system(size: 9))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                }
-            }
-
-            Spacer(minLength: 4)
-
-            if isCostProvider, let usd = costMonthUsd {
-                Text(MenuBarHelpers.formatCostCompact(usd))
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(.orange)
-            } else if let percent = remainingPercent {
-                Text("\(Int(percent))%")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(MenuBarHelpers.quotaColor(percent))
-            }
-
-            if isActive && activationManager.canActivateProvider(providerId) {
-                activeBadge
-            } else if canActivate {
-                switchButton
-            }
-        }
-    }
-
-    // MARK: - Multi-Window Quota Bars
-
-    private static let maxVisibleWindows = 3
-
-    @ViewBuilder
-    private var quotaWindowBars: some View {
-        let hasOverflow = windows.count > Self.maxVisibleWindows
-        let displayWindows = isWindowsExpanded ? windows : Array(windows.prefix(Self.maxVisibleWindows))
-
-        VStack(alignment: .leading, spacing: 3) {
-            if isWindowsExpanded {
-                let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 2)
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 4) {
-                    ForEach(Array(displayWindows.enumerated()), id: \.offset) { _, window in
-                        MenuBarQuotaBar(window: window)
-                    }
-                }
-            } else {
-                HStack(spacing: 4) {
-                    ForEach(Array(displayWindows.enumerated()), id: \.offset) { _, window in
-                        MenuBarQuotaBar(window: window)
-                    }
-                }
-            }
-
-            if hasOverflow {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { isWindowsExpanded.toggle() }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: isWindowsExpanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 7, weight: .bold))
-                        Text(isWindowsExpanded
-                             ? L("Collapse", "收起")
-                             : "+\(windows.count - Self.maxVisibleWindows) " + L("more", "更多"))
-                            .font(.system(size: 8, weight: .medium))
-                    }
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(.leading, 4)
-    }
-
-    // MARK: - Subviews
-
-    private func statusDot(color: Color) -> some View {
-        Circle()
-            .fill(color)
-            .frame(width: 8, height: 8)
-            .frame(width: 28, height: 28)
-    }
-
-    private var activeBadge: some View {
-        HStack(spacing: 3) {
-            Circle().fill(.green).frame(width: 6, height: 6)
-            Text(L("Active", "活跃"))
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.green)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(Color.green.opacity(0.12))
-        .clipShape(Capsule())
-    }
-
-    private var switchButton: some View {
-        Button {
-            performActivation()
-        } label: {
-            Text(L("Switch", "切换"))
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(accentColor)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(accentColor.opacity(0.12))
-                .clipShape(Capsule())
-        }
-        .buttonStyle(.plain)
     }
 
     private func performActivation() {

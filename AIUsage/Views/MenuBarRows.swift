@@ -2,126 +2,74 @@ import SwiftUI
 import QuotaBackend
 
 // MARK: - Provider Section
-// 菜单栏中一个服务商分组（标题行 + 该组所有账号行）。
+// 菜单栏中一个服务商分组：标题行（provider icon + 名称 + 数量徽章 + channel 标签）
+// 紧接该组所有账号行（MenuBarAccountRow）。背景与卡片同色但更轻，
+// 通过左侧 3px 强调色边线连接上下卡片，形成"分组"视觉。
 
 struct MenuBarProviderSection: View {
     let group: ProviderAccountGroup
     @Binding var activationMessage: String?
     @Binding var activationSuccess: Bool
     @EnvironmentObject var appState: AppState
-    @Environment(\.colorScheme) private var colorScheme
 
     private var accentColor: Color {
-        MenuBarColors.accent(for: group.providerId)
+        MenuBarTheme.accent(for: group.providerId)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             sectionHeader
-                .padding(.horizontal, 10)
-                .padding(.top, 8)
-                .padding(.bottom, 4)
+                .padding(.horizontal, MenuBarTheme.space2)
+                .padding(.top, MenuBarTheme.space2)
+                .padding(.bottom, MenuBarTheme.space2)
 
-            ForEach(group.accounts) { entry in
-                MenuBarAccountRow(
-                    entry: entry,
-                    providerId: group.providerId,
-                    accentColor: accentColor,
-                    activationMessage: $activationMessage,
-                    activationSuccess: $activationSuccess
-                )
-                .environmentObject(appState)
+            VStack(spacing: MenuBarTheme.space2) {
+                ForEach(group.accounts) { entry in
+                    MenuBarAccountRow(
+                        entry: entry,
+                        providerId: group.providerId,
+                        accentColor: accentColor,
+                        activationMessage: $activationMessage,
+                        activationSuccess: $activationSuccess
+                    )
+                    .environmentObject(appState)
+                }
             }
         }
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color.primary.opacity(colorScheme == .dark ? 0.04 : 0.025))
-        )
-        .padding(.vertical, 2)
     }
 
     private var sectionHeader: some View {
-        HStack(spacing: 8) {
-            ProviderIconView(group.providerId, size: 16)
+        HStack(spacing: MenuBarTheme.space2) {
+            Rectangle()
+                .fill(accentColor)
+                .frame(width: 3, height: 12)
+                .clipShape(Capsule(style: .continuous))
+
+            ProviderIconView(group.providerId, size: 14)
 
             Text(group.title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.primary)
+                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(MenuBarTheme.textPrimary)
 
             if group.accounts.count > 1 {
                 Text("\(group.accounts.count)")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(MenuBarTheme.textTertiary)
                     .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(Color.secondary.opacity(0.12))
-                    .clipShape(Capsule())
+                    .padding(.vertical, 1.5)
+                    .background(MenuBarTheme.bgPill)
+                    .clipShape(Capsule(style: .continuous))
             }
 
-            Spacer()
+            Spacer(minLength: 0)
 
             if let channel = group.channel {
                 Text(channel.uppercased())
-                    .font(.system(size: 8, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                    .tracking(0.5)
+                    .foregroundStyle(MenuBarTheme.textTertiary)
             }
-        }
-    }
-}
-
-// MARK: - Multi-Window Quota Bar
-
-struct MenuBarQuotaBar: View {
-    let window: QuotaWindow
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var isUnlimited: Bool {
-        window.remainingPercent == nil
-    }
-
-    private var percent: Double {
-        min(max(window.displayRemainingPercent, 0), 100)
-    }
-
-    private var barColor: Color {
-        isUnlimited ? Color.secondary.opacity(0.55) : MenuBarHelpers.quotaColor(percent)
-    }
-
-    private var trackColor: Color {
-        colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                Text(window.label)
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-
-                Spacer(minLength: 2)
-
-                if isUnlimited {
-                    Image(systemName: "infinity")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(barColor)
-                } else {
-                    Text("\(Int(percent))%")
-                        .font(.system(size: 8, weight: .bold, design: .rounded))
-                        .foregroundStyle(barColor)
-                }
-            }
-
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(trackColor)
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(barColor)
-                    .scaleEffect(x: isUnlimited ? 1 : max(percent / 100, 0.001), y: 1, anchor: .leading)
-            }
-            .frame(height: 4)
-            .frame(maxWidth: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 2))
         }
     }
 }

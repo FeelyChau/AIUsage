@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.8.7</string>
+	<string>0.0.1</string>
 	<key>CFBundleVersion</key>
-	<string>0.8.7</string>
+	<string>0.0.1</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>
@@ -30,26 +30,16 @@
 		<true/>
 	</dict>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright © 2026 AIUsage. All rights reserved.</string>
+	<string>Copyright © 2026 Charge. All rights reserved.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<true/>
 	<key>NSSupportsSuddenTermination</key>
 	<true/>
-	<key>ProjectGitHubOwner</key>
-	<string>sylearn</string>
-	<key>ProjectGitHubRepository</key>
-	<string>AIUsage</string>
-	<key>ProjectRepositoryURL</key>
-	<string>https://github.com/sylearn/AIUsage</string>
-	<key>SUAutomaticallyUpdate</key>
-	<true/>
 	<key>SUEnableAutomaticChecks</key>
-	<true/>
+	<false/>
 	<key>SUFeedURL</key>
-	<string>https://raw.githubusercontent.com/sylearn/AIUsage/main/appcast.xml</string>
+	<string>https://raw.githubusercontent.com/sylearn/Charge/main/appcast.xml</string>
 	<key>SUPublicEDKey</key>
-	<string>f5UoF4I5VmGyR0qdyj/hBdkX8tsTuiqR3uIbWG9yAdU=</string>
-	<key>SUScheduledCheckInterval</key>
-	<integer>3600</integer>
+	<string>MCowBQYDK2VwAyEAiLHzGZgy4Co4WuCh3U1wD/oo/fIklNO35wy9DwUVIt8=</string>
 </dict>
 </plist>

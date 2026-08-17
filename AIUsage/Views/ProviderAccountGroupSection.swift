@@ -6,6 +6,7 @@ struct ProviderAccountGroupSection: View {
 
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var refreshCoordinator: ProviderRefreshCoordinator
+    @EnvironmentObject var settings: AppSettings
     @State private var isBatchManaging = false
     @State private var selectedForDeletion: Set<String> = []
     @State private var showBatchDeleteConfirm = false
@@ -89,6 +90,8 @@ struct ProviderAccountGroupSection: View {
                                 .font(.caption.weight(.semibold))
                         }
                         .buttonStyle(.borderless)
+
+                        paceColorToggle
                     }
 
                     if let refreshedAt = refreshCoordinator.providerRefreshDate(for: group.providerId) {
@@ -177,6 +180,35 @@ struct ProviderAccountGroupSection: View {
     private func isAccountLoading(_ account: ProviderAccountEntry) -> Bool {
         !refreshCoordinator.hasCompletedInitialLoad
             || refreshCoordinator.isProviderRefreshInFlight(account.providerId)
+    }
+
+    // MARK: - Burn-Rate Color Toggle
+
+    /// 耗尽预警配色开关：开启后该服务商的百分比颜色按「剩余额度 vs 剩余时间」预测是否会用尽，
+    /// 而非单纯按剩余额度档位（绿 ≥70 / 黄 ≥35 / 红 <35）。仅对已知时长的窗口（5 小时 / 周 / 月）生效。
+    private var paceColorToggle: some View {
+        let isEnabled = settings.isQuotaPaceColorEnabled(providerId: group.providerId)
+
+        return Button {
+            settings.setQuotaPaceColor(enabled: !isEnabled, providerId: group.providerId)
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: isEnabled ? "gauge.with.needle" : "gauge")
+                Text(
+                    isEnabled
+                    ? L("Burn-Rate Color: On", "耗尽预警配色：开", key: "providers.pace_color.on")
+                    : L("Burn-Rate Color: Off", "耗尽预警配色：关", key: "providers.pace_color.off")
+                )
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(isEnabled ? Color(red: 0.15, green: 0.78, blue: 0.40) : .secondary)
+        }
+        .buttonStyle(.borderless)
+        .help(L(
+            "Color the percentage by whether quota will last until reset: green = on pace, yellow = quota within 10 points behind time, red = will run out at the current pace. Applies to windows with a known length (5h / weekly / monthly).",
+            "按是否会用尽着色：比较剩余额度与剩余时间，绿色＝撑得到重置；黄色＝额度比时间落后 10 个百分点内；红色＝按当前节奏会在重置前用尽。仅对已知时长的窗口（5 小时 / 周 / 月）生效。",
+            key: "providers.pace_color.help"
+        ))
     }
 
     // MARK: - Batch Selection
@@ -300,8 +332,8 @@ struct EmptyProviderAccountState: View {
 
             Text(
                 L(
-                    "This app is already in your scan list. Connect one account and AIUsage will start monitoring it here.",
-                    "这个应用已经在扫描列表里了。连接任意一个账号后，AIUsage 就会开始在这里监控它。"
+                    "This app is already in your scan list. Connect one account and Charge will start monitoring it here.",
+                    "这个应用已经在扫描列表里了。连接任意一个账号后，Charge 就会开始在这里监控它。"
                 )
             )
             .font(.caption)

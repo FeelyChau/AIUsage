@@ -9,7 +9,6 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
     case dataRefresh
     case menuBar
     case cardAppearance
-    case proxy
     case notifications
     case about
 
@@ -21,7 +20,6 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .dataRefresh: return L("Data & Refresh", "数据与刷新")
         case .menuBar: return L("Menu Bar", "菜单栏")
         case .cardAppearance: return L("Card Appearance", "卡片外观")
-        case .proxy: return L("Proxy", "代理")
         case .notifications: return L("Notifications", "通知")
         case .about: return L("About", "关于")
         }
@@ -33,7 +31,6 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .dataRefresh: return "arrow.triangle.2.circlepath"
         case .menuBar: return "menubar.rectangle"
         case .cardAppearance: return "rectangle.on.rectangle"
-        case .proxy: return "server.rack"
         case .notifications: return "bell"
         case .about: return "info.circle"
         }
@@ -46,7 +43,6 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .dataRefresh: return .blue
         case .menuBar: return .indigo
         case .cardAppearance: return .teal
-        case .proxy: return .orange
         case .notifications: return .red
         case .about: return .gray
         }
@@ -74,7 +70,6 @@ struct SettingsView: View {
     @State var isTestingRemoteConnection = false
     @State var remoteConnectionState: RemoteConnectionState = .idle
     @State var remoteConnectionMessage: String?
-    @AppStorage(DefaultsKey.proxyLogRetentionDays) var proxyLogRetentionDays: Int = 30
 
     @State private var selectedCategory: SettingsCategory = .general
 
@@ -192,7 +187,7 @@ struct SettingsView: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("AIUsage")
+                Text("Charge")
                     .font(.system(size: 20, weight: .bold, design: .rounded))
 
                 Text(L("Your AI Quota Command Center", "您的 AI 额度指挥中心"))
@@ -274,8 +269,6 @@ struct SettingsView: View {
                     menuBarSection
                 case .cardAppearance:
                     cardAppearanceSection
-                case .proxy:
-                    proxySection
                 case .notifications:
                     notificationsSection
                 case .about:

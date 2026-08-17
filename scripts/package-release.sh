@@ -3,9 +3,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_NAME="${APP_NAME:-AIUsage}"
+APP_NAME="${APP_NAME:-Charge}"
 PROJECT_PATH="${PROJECT_PATH:-$ROOT_DIR/AIUsage.xcodeproj}"
-SCHEME="${SCHEME:-AIUsage}"
+SCHEME="${SCHEME:-Charge}"
 CONFIGURATION="${CONFIGURATION:-Release}"
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-$ROOT_DIR/build/DerivedData}"
 OUTPUT_DIR="${OUTPUT_DIR:-$ROOT_DIR/dist}"

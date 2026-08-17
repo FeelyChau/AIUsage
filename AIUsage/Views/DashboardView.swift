@@ -3,7 +3,6 @@ import SwiftUI
 struct DashboardView: View {
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var refreshCoordinator: ProviderRefreshCoordinator
-    @EnvironmentObject var proxyVM: ProxyViewModel
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
@@ -73,12 +72,12 @@ struct DashboardView: View {
                 overviewTile(
                     icon: "dollarsign.circle.fill",
                     tint: .orange,
-                    value: AIUsage.formatCurrency(agg.overallCost),
+                    value: formatCurrency(agg.overallCost),
                     title: L("Cost", "费用"),
                     sub1Label: L("Today", "今日"),
-                    sub1Value: AIUsage.formatCurrency(agg.todayCost),
+                    sub1Value: formatCurrency(agg.todayCost),
                     sub2Label: L("Month", "本月"),
-                    sub2Value: AIUsage.formatCurrency(agg.monthCost)
+                    sub2Value: formatCurrency(agg.monthCost)
                 )
             }
         }
@@ -470,6 +469,5 @@ struct DashboardView: View {
 #Preview {
     DashboardView()
         .environmentObject(AppState.shared)
-        .environmentObject(ProxyViewModel())
         .frame(width: 900, height: 700)
 }

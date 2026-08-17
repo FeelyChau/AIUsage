@@ -346,7 +346,7 @@ extension ProviderRefreshCoordinator {
             "No urgent resets detected": "暂无即将重置的窗口",
             "A few windows are about to roll over": "有些窗口即将重置",
             "Warp can read from local app cache, which makes the panel feel instantaneous and keeps the design centered on what is actually left right now.": "Warp 可以直接读取本地应用缓存，所以面板刷新很快，重点也能放在当前还剩多少。",
-            "This tracker reads AIUsage's Claude proxy usage archive. Token and cost totals are frozen when each proxy request is logged, so it works as a local cost ledger rather than an official subscription meter.": "这个追踪源会读取 AIUsage 的 Claude 代理用量归档。每条代理请求写入时就会冻结 Token 与费用，所以它是本地费用账本，而不是官方订阅额度计量器。",
+            "This tracker reads Charge's Claude proxy usage archive. Token and cost totals are frozen when each proxy request is logged, so it works as a local cost ledger rather than an official subscription meter.": "这个追踪源会读取 Charge 的 Claude 代理用量归档。每条代理请求写入时就会冻结 Token 与费用，所以它是本地费用账本，而不是官方订阅额度计量器。",
             "This tracker combines priced Codex proxy archive usage with token-only non-proxy Codex session logs. Proxy JSONL rows are ignored here to avoid double counting.": "这个追踪源会合并已计价的 Codex 代理归档用量与仅统计 Token 的非代理 Codex 会话日志。这里会忽略代理 JSONL 行，避免重复统计。",
             "Claude proxy usage archive token and cost ledger": "Claude 代理用量归档的 Token 与费用账本",
             "Local token and cost ledger from Claude proxy usage": "基于 Claude 代理用量的本地 Token 与费用账本",
@@ -363,6 +363,7 @@ extension ProviderRefreshCoordinator {
             "Model": "模型",
             "5h Reset": "5 小时额度重置",
             "Weekly Reset": "周限重置",
+            "Monthly Reset": "月度重置",
             "tightest Kimi Code window": "最紧张的 Kimi Code 窗口",
             "Kimi Code subscription usage": "Kimi Code 订阅用量",
             "Kimi Code shares one quota across CLI, IDE, and API keys. The weekly window resets every 7 days; the rolling rate-limit window recovers within a few hours.": "Kimi Code 的 CLI、IDE 与 API Key 共用同一份额度。周限每 7 天重置；5 小时滚动频控窗口会在数小时内回补。",
@@ -481,6 +482,6 @@ extension ProviderRefreshCoordinator {
 
     func sendErrorNotification(_ message: String) {
         let redactedMessage = SensitiveDataRedactor.redactPaths(in: message)
-        providerRefreshLog.error("AIUsage error: \(redactedMessage)")
+        providerRefreshLog.error("Charge error: \(redactedMessage)")
     }
 }

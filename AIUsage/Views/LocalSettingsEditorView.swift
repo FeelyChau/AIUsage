@@ -5,7 +5,7 @@ import os.log
 // In-app editor for the live ~/.claude/settings.json file.
 // Reuses JSONRawEditorView for syntax highlighting and validation.
 
-private let localSettingsLog = Logger(subsystem: "com.aiusage.desktop", category: "LocalSettingsEditor")
+private let localSettingsLog = Logger(subsystem: "com.charge.macos", category: "LocalSettingsEditor")
 
 struct LocalSettingsEditorView: View {
     @Environment(\.dismiss) private var dismiss

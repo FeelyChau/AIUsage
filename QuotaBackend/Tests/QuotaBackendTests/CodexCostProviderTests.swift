@@ -34,7 +34,7 @@ final class CodexCostProviderTests: XCTestCase {
 
         // net input = 160 - 50(cached) = 110, cacheRead 50, output 70 → total 230
         XCTAssertEqual(usage.extra["overall.totalTokens"]?.value as? Int, 230)
-        XCTAssertEqual(usage.source?.type, "codex-proxy-non-proxy")
+        XCTAssertEqual(usage.source?.type, "codex-jsonl-local")
         XCTAssertEqual(summary.providerId, "codex-cost")
         XCTAssertEqual(summary.category, "local-cost")
         XCTAssertEqual(summary.costSummary?.overall?.tokens, 230)
@@ -52,8 +52,6 @@ final class CodexCostProviderTests: XCTestCase {
         // 非代理轨不监控价格：成本恒 0，且非代理模型不算「未定价」。
         XCTAssertEqual(summary.costSummary?.overall?.usd, 0)
         XCTAssertEqual(model.estimatedCostUsd, 0)
-        XCTAssertEqual(extraInt(usage, "overall.nonProxy.totalTokens"), 230)
-        XCTAssertEqual(extraInt(usage, "overall.proxy.totalTokens"), 0)
         XCTAssertNil(summary.unpricedModels)
     }
 
@@ -236,119 +234,9 @@ final class CodexCostProviderTests: XCTestCase {
         let usage = try await provider.fetchUsage()
         let summary = UsageNormalizer.normalize(provider: provider, usage: usage)
 
-        XCTAssertEqual(extraInt(usage, "overall.nonProxy.totalTokens"), 120)
-        XCTAssertEqual(extraDouble(usage, "overall.nonProxy.estimatedCostUsd") ?? -1, 0.0, accuracy: 1e-9)
         XCTAssertEqual(summary.costSummary?.overall?.tokens, 120)
         XCTAssertEqual(summary.costSummary?.overall?.usd, 0)
         XCTAssertEqual(summary.costSummary?.modelBreakdownOverall?.first?.model, "gpt-5.4 (Non-Proxy)")
-    }
-
-    // MARK: - 代理轨：读代理归档 + 与非代理轨合并
-
-    func testProxyTrackFromArchiveMergesWithNonProxyTrack() async throws {
-        let tempRoot = temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        let now = Date()
-        let todayKey = utcDayKey(now)
-
-        // 代理轨：代理归档（成本冻结 0.5），模型 gpt-5.4，今天。
-        try writeProxyApiArchive(home: tempRoot, days: [
-            todayKey: ["gpt-5.4": [
-                "inputTokens": 300, "outputTokens": 100,
-                "cacheReadTokens": 20, "cacheCreateTokens": 10,
-                "costUSD": 0.5, "requests": 2
-            ]]
-        ])
-
-        // 非代理轨：JSONL 非代理行仅统计 token（不监控价格，成本恒 0）。
-        let sessionDir = codexSessionDirectory(in: tempRoot, for: now)
-        try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true)
-        let ts = SharedFormatters.iso8601String(from: now)
-        try writeJSONLines([
-            ["type": "session_meta", "timestamp": ts, "payload": ["id": "sub-session"]],
-            ["type": "turn_context", "timestamp": ts, "payload": ["model": "gpt-5.4"]],
-            tokenCountLine(ts, input: 1_000_000, cached: 0, output: 0)
-        ], to: sessionDir.appendingPathComponent("sub-session.jsonl"))
-
-        let provider = makeProvider(home: tempRoot)
-        let usage = try await provider.fetchUsage()
-        let summary = UsageNormalizer.normalize(provider: provider, usage: usage)
-
-        XCTAssertEqual(extraInt(usage, "overall.proxy.totalTokens"), 430)
-        XCTAssertEqual(extraDouble(usage, "overall.proxy.estimatedCostUsd") ?? -1, 0.5, accuracy: 1e-9)
-        XCTAssertEqual(extraInt(usage, "overall.nonProxy.totalTokens"), 1_000_000)
-        XCTAssertEqual(extraDouble(usage, "overall.nonProxy.estimatedCostUsd") ?? -1, 0.0, accuracy: 1e-9)
-
-        // 合计 token = 两轨之和；合计成本 = 仅代理（非代理不监控价格）。
-        XCTAssertEqual(summary.costSummary?.overall?.tokens, 1_000_430)
-        XCTAssertEqual(summary.costSummary?.overall?.usd ?? -1, 0.5, accuracy: 1e-9)
-
-        let models = try XCTUnwrap(summary.costSummary?.modelBreakdownOverall)
-        let proxy = try XCTUnwrap(models.first { $0.model == "gpt-5.4 (Proxy)" })
-        XCTAssertEqual(proxy.totalTokens, 430)
-        XCTAssertEqual(proxy.inputTokens, 300)
-        XCTAssertEqual(proxy.outputTokens, 100)
-        XCTAssertEqual(proxy.cacheReadTokens, 20)
-        XCTAssertEqual(proxy.cacheCreateTokens, 10)
-        XCTAssertEqual(proxy.estimatedCostUsd, 0.5, accuracy: 1e-9)
-        let nonProxy = try XCTUnwrap(models.first { $0.model == "gpt-5.4 (Non-Proxy)" })
-        XCTAssertEqual(nonProxy.totalTokens, 1_000_000)
-        XCTAssertEqual(nonProxy.estimatedCostUsd, 0.0, accuracy: 1e-9)
-
-        let proxyTimeline = try XCTUnwrap(summary.costSummary?.modelTimelines?.first { $0.model == "gpt-5.4 (Proxy)" })
-        let proxyDay = try XCTUnwrap(proxyTimeline.daily.last)
-        XCTAssertEqual(proxyDay.inputTokens, 300)
-        XCTAssertEqual(proxyDay.outputTokens, 100)
-        XCTAssertEqual(proxyDay.cacheReadTokens, 20)
-        XCTAssertEqual(proxyDay.cacheCreateTokens, 10)
-    }
-
-    func testProxyTrackZeroCostModelMarkedUnpriced() async throws {
-        let tempRoot = temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        let now = Date()
-        let todayKey = utcDayKey(now)
-        try writeProxyApiArchive(home: tempRoot, days: [
-            todayKey: ["gpt-5.4": [
-                "inputTokens": 300, "outputTokens": 100,
-                "cacheReadTokens": 0, "cacheCreateTokens": 0,
-                "costUSD": 0.0, "requests": 1
-            ]]
-        ])
-
-        let provider = makeProvider(home: tempRoot)
-        let usage = try await provider.fetchUsage()
-        let summary = UsageNormalizer.normalize(provider: provider, usage: usage)
-
-        XCTAssertEqual(summary.costSummary?.overall?.tokens, 400)
-        XCTAssertEqual(summary.costSummary?.overall?.usd, 0)
-        XCTAssertEqual(summary.unpricedModels, ["gpt-5.4 (Proxy)"])
-    }
-
-    func testProxyTrackZeroCostWithResolvedPricingIsNotUnpriced() async throws {
-        let tempRoot = temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        let now = Date()
-        let todayKey = utcDayKey(now)
-        try writeProxyApiArchive(home: tempRoot, days: [
-            todayKey: ["gpt-5.4": [
-                "inputTokens": 300, "outputTokens": 100,
-                "cacheReadTokens": 0, "cacheCreateTokens": 0,
-                "costUSD": 0.0, "requests": 1,
-                "pricingResolvedRequests": 1
-            ]]
-        ])
-
-        let provider = makeProvider(home: tempRoot)
-        let usage = try await provider.fetchUsage()
-        let summary = UsageNormalizer.normalize(provider: provider, usage: usage)
-
-        XCTAssertEqual(summary.costSummary?.overall?.tokens, 400)
-        XCTAssertEqual(summary.costSummary?.overall?.usd, 0)
-        XCTAssertNil(summary.unpricedModels)
     }
 
     // MARK: - 非代理轨冻结：今天之前冻结、今天重算（删本地日志后历史用量不丢）
@@ -431,58 +319,6 @@ final class CodexCostProviderTests: XCTestCase {
         XCTAssertFalse(stillNeedsImport)
     }
 
-    func testLegacySubscriptionArchiveMigratesToNonProxyArchive() async throws {
-        let tempRoot = temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: tempRoot) }
-
-        let now = Date()
-        let archivedDayKey = utcDayKey(now.addingTimeInterval(-86_400))
-        let legacyURL = CodexNonProxyUsageArchiveStore.legacyFileURL(homeDirectory: tempRoot.path)
-        try FileManager.default.createDirectory(at: legacyURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let legacyPayload: [String: Any] = [
-            "version": 1,
-            "updatedAt": SharedFormatters.iso8601String(from: now),
-            "fullHistoryImportedAt": SharedFormatters.iso8601String(from: now),
-            "days": [
-                archivedDayKey: [
-                    "usageRows": 2,
-                    "totalTokens": 1049,
-                    "estimatedCostUsd": 9.9,
-                    "models": [
-                        "gpt-5.4 (Sub)": [
-                            "model": "gpt-5.4 (Sub)",
-                            "totalTokens": 50,
-                            "inputTokens": 42,
-                            "outputTokens": 8,
-                            "cacheReadTokens": 0,
-                            "estimatedCostUsd": 9.9
-                        ],
-                        "gpt-5.4 (API)": [
-                            "model": "gpt-5.4 (API)",
-                            "totalTokens": 999,
-                            "inputTokens": 999,
-                            "outputTokens": 0,
-                            "cacheReadTokens": 0,
-                            "estimatedCostUsd": 1.0
-                        ]
-                    ]
-                ]
-            ]
-        ]
-        let legacyData = try JSONSerialization.data(withJSONObject: legacyPayload, options: [.sortedKeys])
-        try legacyData.write(to: legacyURL, options: .atomic)
-
-        let provider = makeProvider(home: tempRoot)
-        let usage = try await provider.fetchUsage()
-        let summary = UsageNormalizer.normalize(provider: provider, usage: usage)
-
-        XCTAssertEqual(extraInt(usage, "overall.nonProxy.totalTokens"), 50)
-        XCTAssertEqual(extraDouble(usage, "overall.nonProxy.estimatedCostUsd") ?? -1, 0.0, accuracy: 1e-9)
-        XCTAssertEqual(summary.costSummary?.overall?.usd ?? -1, 0.0, accuracy: 1e-9)
-        XCTAssertEqual(summary.costSummary?.modelBreakdownOverall?.first?.model, "gpt-5.4 (Non-Proxy)")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: CodexNonProxyUsageArchiveStore.fileURL(homeDirectory: tempRoot.path).path))
-    }
-
     func testNonProxyTodayArchiveClearsWhenTodayLogsDisappear() async throws {
         let tempRoot = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: tempRoot) }
@@ -500,7 +336,6 @@ final class CodexCostProviderTests: XCTestCase {
 
         let provider = makeProvider(home: tempRoot)
         let first = try await provider.fetchUsage()
-        XCTAssertEqual(extraInt(first, "today.totalTokens"), 120)
 
         try FileManager.default.removeItem(at: todayFile)
 
@@ -586,21 +421,5 @@ final class CodexCostProviderTests: XCTestCase {
             return String(data: data, encoding: .utf8)!
         }
         try lines.joined(separator: "\n").appending("\n").write(to: url, atomically: true, encoding: .utf8)
-    }
-
-    private func writeProxyApiArchive(home: URL, days: [String: [String: [String: Any]]]) throws {
-        let dir = home.appendingPathComponent(".config/aiusage/usage-archive", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        var dayDTOs: [String: Any] = [:]
-        for (day, models) in days {
-            dayDTOs[day] = ["models": models]
-        }
-        let payload: [String: Any] = [
-            "version": 1,
-            "updatedAt": SharedFormatters.iso8601String(from: Date()),
-            "days": dayDTOs
-        ]
-        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
-        try data.write(to: dir.appendingPathComponent("proxy-usage-codex-v1.json"), options: .atomic)
     }
 }

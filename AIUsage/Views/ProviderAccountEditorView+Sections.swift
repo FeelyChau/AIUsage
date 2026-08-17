@@ -55,8 +55,8 @@ extension ProviderAccountEditorView {
             }
 
             Text(L(
-                "AIUsage found local login state for this provider. Connect one of the sessions below directly.",
-                "AIUsage 检测到了这个服务商的本地登录状态。你可以直接连接下面的会话。"
+                "Charge found local login state for this provider. Connect one of the sessions below directly.",
+                "Charge 检测到了这个服务商的本地登录状态。你可以直接连接下面的会话。"
             ))
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -117,8 +117,8 @@ extension ProviderAccountEditorView {
                 .onSubmit { connectKimiAPIKey() }
 
             Text(L(
-                "Create an API key in the Kimi Code Console and paste it here. AIUsage uses it to read your weekly usage and rate-limit windows. The key is stored in Keychain.",
-                "在 Kimi Code 控制台创建一个 API Key 粘贴到这里。AIUsage 用它读取本周用量与频控窗口。Key 会存入钥匙串。"
+                "Create an API key in the Kimi Code Console and paste it here. Charge uses it to read your weekly usage and rate-limit windows. The key is stored in Keychain.",
+                "在 Kimi Code 控制台创建一个 API Key 粘贴到这里。Charge 用它读取本周用量与频控窗口。Key 会存入钥匙串。"
             ))
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -162,7 +162,7 @@ extension ProviderAccountEditorView {
                 .onSubmit { connectMiniMaxAPIKey() }
 
             Text(L(
-                "How to get a key: click “Get Subscription Key” → sign in to MiniMax → Subscription / Token Plan → copy the key starting with sk-cp-… → paste it above. Pay-as-you-go sk-… keys don’t work for Token Plan usage; only sk-cp-… is accepted. The key is stored in Keychain.",
+                "How to get a key: click \u{201C}Get Subscription Key\u{201D} → sign in to MiniMax → Subscription / Token Plan → copy the key starting with sk-cp-… → paste it above. Pay-as-you-go sk-… keys don\u{2019}t work for Token Plan usage; only sk-cp-… is accepted. The key is stored in Keychain.",
                 "如何获取：点击「获取订阅 Key」→ 登录 MiniMax → 订阅管理 / Token Plan → 复制 sk-cp- 开头的 Key → 粘贴到上方。按量付费的 sk- Key 在 Token Plan 接口里不可用，只有 sk-cp- 才行。Key 会存入钥匙串。"
             ))
             .font(.caption)
@@ -207,7 +207,7 @@ extension ProviderAccountEditorView {
                 .onSubmit { connectDroidAPIKey() }
 
             Text(L(
-                "How to get a key: click “Get API Key” → sign in to Factory → Settings → API Keys → create a key starting with fk-… → paste it above. This is the most stable way and avoids browser-cookie / refresh-token issues. The key is stored in Keychain.",
+                "How to get a key: click \u{201C}Get API Key\u{201D} → sign in to Factory → Settings → API Keys → create a key starting with fk-… → paste it above. This is the most stable way and avoids browser-cookie / refresh-token issues. The key is stored in Keychain.",
                 "如何获取：点击「获取 API Key」→ 登录 Factory → Settings → API Keys → 新建一个 fk- 开头的 Key → 粘贴到上方。这是最稳定的方式，可避开浏览器 Cookie / 刷新令牌的脆弱问题。Key 会存入钥匙串。"
             ))
             .font(.caption)
@@ -231,6 +231,51 @@ extension ProviderAccountEditorView {
                     }
                 } label: {
                     Label(L("Get API Key", "获取 API Key"), systemImage: "safari")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .disabled(isWorking)
+            }
+        }
+    }
+
+    // MARK: - GLM Coding Plan Auth Token Entry
+
+    var glmKeyEntrySection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("GLM Auth Token", "GLM Auth Token"))
+                .font(.subheadline.weight(.semibold))
+
+            SecureField("ANTHROPIC_AUTH_TOKEN", text: $glmAPIKey)
+                .textFieldStyle(.roundedBorder)
+                .disabled(isWorking)
+                .onSubmit { connectGlmAPIKey() }
+
+            Text(L(
+                "How to get a token: if you use Z.ai or 智谱 (bigmodel.cn) as your Claude Code backend, your ANTHROPIC_AUTH_TOKEN from ~/.claude/settings.json works directly. Paste it above or let Charge auto-detect it. The token is stored in Keychain.",
+                "如何获取 Token：如果你使用 Z.ai 或智谱（bigmodel.cn）作为 Claude Code 后端，~/.claude/settings.json 中的 ANTHROPIC_AUTH_TOKEN 可直接使用。粘贴到上方或让 Charge 自动检测。Token 会存入钥匙串。"
+            ))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Button {
+                    connectGlmAPIKey()
+                } label: {
+                    Label(L("Connect", "连接"), systemImage: "link")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(isWorking || glmAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                Button {
+                    if let url = URL(string: "https://open.bigmodel.cn") {
+                        NSWorkspace.shared.open(url)
+                    }
+                } label: {
+                    Label(L("Open Console", "打开控制台"), systemImage: "safari")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
@@ -295,8 +340,8 @@ extension ProviderAccountEditorView {
             state: loginVisualState(codexLogin.phase),
             title: L("Secure ChatGPT Sign-In", "安全的 ChatGPT 登录"),
             description: L(
-                "AIUsage has opened the official ChatGPT sign-in page in your browser. Finish the browser step, then return here and the account will connect automatically.",
-                "AIUsage 已在浏览器中打开 ChatGPT 官方登录页。你只要在浏览器里完成授权，再回到这里，账号就会自动接入。"
+                "Charge has opened the official ChatGPT sign-in page in your browser. Finish the browser step, then return here and the account will connect automatically.",
+                "Charge 已在浏览器中打开 ChatGPT 官方登录页。你只要在浏览器里完成授权，再回到这里，账号就会自动接入。"
             ),
             inProgressLabel: codexPhaseLabel,
             connectingLabel: connectingLabel,
@@ -375,8 +420,8 @@ extension ProviderAccountEditorView {
             state: loginVisualState(geminiLogin.phase),
             title: L("Secure Google Sign-In", "安全的 Google 登录"),
             description: L(
-                "AIUsage has opened Gemini's official Google sign-in page in your browser. Finish the browser step, then return here and the account will connect automatically.",
-                "AIUsage 已经在浏览器中打开 Gemini 官方 Google 登录页。你只要在浏览器里完成授权，再回到这里，账号就会自动接入。"
+                "Charge has opened Gemini's official Google sign-in page in your browser. Finish the browser step, then return here and the account will connect automatically.",
+                "Charge 已经在浏览器中打开 Gemini 官方 Google 登录页。你只要在浏览器里完成授权，再回到这里，账号就会自动接入。"
             ),
             accountBadge: geminiLogin.accountEmail,
             inProgressLabel: geminiPhaseLabel,
@@ -401,8 +446,8 @@ extension ProviderAccountEditorView {
             state: loginVisualState(antigravityLogin.phase),
             title: L("Secure Google Sign-In", "安全的 Google 登录"),
             description: L(
-                "AIUsage has opened Antigravity's official Google sign-in page in your browser. Finish the browser step, then return here and the account will connect automatically.",
-                "AIUsage 已经在浏览器中打开 Antigravity 官方 Google 登录页。你只要在浏览器里完成授权，再回到这里，账号就会自动接入。"
+                "Charge has opened Antigravity's official Google sign-in page in your browser. Finish the browser step, then return here and the account will connect automatically.",
+                "Charge 已经在浏览器中打开 Antigravity 官方 Google 登录页。你只要在浏览器里完成授权，再回到这里，账号就会自动接入。"
             ),
             accountBadge: antigravityLogin.accountEmail,
             inProgressLabel: antigravityPhaseLabel,
@@ -427,8 +472,8 @@ extension ProviderAccountEditorView {
             state: loginVisualState(kiroLogin.phase),
             title: L("Kiro AWS SSO Login", "Kiro AWS SSO 登录"),
             description: L(
-                "AIUsage will open the Kiro sign-in page in your browser. Supports Google, GitHub, Builder ID, and organization login.",
-                "AIUsage 会在浏览器中打开 Kiro 登录页，支持 Google、GitHub、Builder ID 和组织登录。"
+                "Charge will open the Kiro sign-in page in your browser. Supports Google, GitHub, Builder ID, and organization login.",
+                "Charge 会在浏览器中打开 Kiro 登录页，支持 Google、GitHub、Builder ID 和组织登录。"
             ),
             deviceCode: kiroLogin.userCode,
             deviceCodePrompt: L("Enter this code on the Kiro sign-in page:", "在 Kiro 登录页面输入此验证码："),
@@ -469,8 +514,8 @@ extension ProviderAccountEditorView {
             state: loginVisualState(copilotLogin.phase),
             title: L("GitHub Device Flow", "GitHub 设备流登录"),
             description: L(
-                "AIUsage will open the GitHub authorization page in your browser. Approve the request and the account will connect automatically.",
-                "AIUsage 会在浏览器中打开 GitHub 授权页。你确认授权后，账号会自动接入。"
+                "Charge will open the GitHub authorization page in your browser. Approve the request and the account will connect automatically.",
+                "Charge 会在浏览器中打开 GitHub 授权页。你确认授权后，账号会自动接入。"
             ),
             deviceCode: copilotLogin.userCode,
             deviceCodePrompt: L("Enter this code on the GitHub page:", "在 GitHub 页面输入此验证码："),

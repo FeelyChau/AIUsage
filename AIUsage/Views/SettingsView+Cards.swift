@@ -57,7 +57,7 @@ extension SettingsView {
 
             settingsToggleRow(
                 title: L("Launch at Login", "开机启动"),
-                subtitle: L("Open AIUsage automatically after login.", "登录系统后自动打开 AIUsage。"),
+                subtitle: L("Open Charge automatically after login.", "登录系统后自动打开 Charge。"),
                 isOn: $launchAtLogin
             )
 
@@ -65,7 +65,7 @@ extension SettingsView {
 
             settingsToggleRow(
                 title: L("Hide Dock Icon", "隐藏 Dock 图标"),
-                subtitle: L("Keep AIUsage in the menu bar only.", "让 AIUsage 只出现在菜单栏。"),
+                subtitle: L("Keep Charge in the menu bar only.", "让 Charge 只出现在菜单栏。"),
                 isOn: $hideDockIcon
             )
             .help(L("The app will only appear in the menu bar", "应用将只显示在菜单栏"))
@@ -247,42 +247,14 @@ extension SettingsView {
                 Text(L("Applies instantly to all provider cards.", "会立即应用到所有服务卡片。"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-            }
-        }
-    }
 
-    // MARK: - Proxy
-
-    var proxySection: some View {
-        settingsCard(
-            title: L("Proxy", "代理"),
-            subtitle: L("Claude Code / Codex proxy behavior and logging.", "Claude Code / Codex 代理行为和日志管理。")
-        ) {
-            settingsToggleRow(
-                title: L("Auto-restore proxies on launch", "启动时自动恢复代理"),
-                subtitle: L(
-                    "If enabled, AIUsage restores the last activated Claude Code / Codex node and all proxy-only nodes when the app launches.",
-                    "开启后，启动 AIUsage 时会自动恢复上次接入的 Claude Code / Codex 节点，以及所有仅代理运行的节点。"
-                ),
-                isOn: $settings.proxyAutoRestoreOnLaunch
-            )
-
-            Divider()
-
-            settingsBlock(
-                title: L("Proxy Log Retention", "代理日志保留"),
-                subtitle: L("Automatically delete proxy request logs older than the specified number of days.", "自动删除超过指定天数的代理请求日志。")
-            ) {
-                Picker("", selection: $proxyLogRetentionDays) {
-                    Text(L("7 days", "7 天")).tag(7)
-                    Text(L("14 days", "14 天")).tag(14)
-                    Text(L("30 days", "30 天")).tag(30)
-                    Text(L("90 days", "90 天")).tag(90)
-                    Text(L("180 days", "180 天")).tag(180)
-                    Text(L("365 days", "365 天")).tag(365)
-                }
-                .pickerStyle(.menu)
-                .frame(maxWidth: 180, alignment: .leading)
+                Text(L(
+                    "Burn-rate coloring can be enabled per app on the Providers page: colors predict whether your quota will last until reset instead of plain remaining thresholds.",
+                    "耗尽预警配色可在“服务商”页按应用开启：颜色按是否会用尽而非剩余额度档位显示。",
+                    key: "card.pace_color.hint"
+                ))
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
     }
@@ -292,7 +264,7 @@ extension SettingsView {
     var notificationsSection: some View {
         settingsCard(
             title: L("Notifications", "通知"),
-            subtitle: L("Decide when AIUsage should proactively nudge you.", "设置 AIUsage 在什么情况下主动提醒你。")
+            subtitle: L("Decide when Charge should proactively nudge you.", "设置 Charge 在什么情况下主动提醒你。")
         ) {
             settingsToggleRow(
                 title: L("Enable Notifications", "启用通知"),
@@ -347,40 +319,17 @@ extension SettingsView {
     var aboutSection: some View {
         settingsCard(
             title: L("About", "关于"),
-            subtitle: L("Version information and update checks.", "版本信息与更新检查。")
+            subtitle: L("Version information.", "版本信息。")
         ) {
             settingsValueRow(title: L("Version", "版本"), value: appVersion)
 
-            Divider()
-
-            settingsToggleRow(
-                title: L("Automatic Updates", "自动检查更新"),
-                subtitle: L("Periodically check for new versions in the background.", "后台定期检查是否有新版本。"),
-                isOn: Binding(
-                    get: { sparkle.automaticallyChecksForUpdates },
-                    set: { sparkle.setAutoCheckEnabled($0) }
-                )
-            )
-
-            Divider()
-
-            HStack(spacing: 10) {
-                if let repositoryURL {
+            if let repositoryURL {
+                Divider()
+                HStack(spacing: 10) {
                     Link(destination: repositoryURL) {
                         Label("GitHub", systemImage: "link")
                     }
                 }
-
-                Button {
-                    sparkle.checkForUpdates()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.triangle.2.circlepath.circle")
-                        Text(L("Check for Updates", "检查更新"))
-                    }
-                }
-                .buttonStyle(.bordered)
-                .disabled(!sparkle.canCheckForUpdates)
             }
         }
     }

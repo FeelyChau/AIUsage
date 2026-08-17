@@ -22,7 +22,7 @@ final class GeminiLoginCoordinator: ObservableObject {
     private static let tokenURL = URL(string: "https://oauth2.googleapis.com/token")!
     private static let userInfoURL = URL(string: "https://www.googleapis.com/oauth2/v2/userinfo")!
 
-    private let listenerQueue = DispatchQueue(label: "AIUsage.GeminiOAuth")
+    private let listenerQueue = DispatchQueue(label: "Charge.GeminiOAuth")
     private var listener: NWListener?
     private var timeoutTask: Task<Void, Never>?
     private var sessionDirectoryURL: URL?
@@ -66,7 +66,7 @@ final class GeminiLoginCoordinator: ObservableObject {
 
         guard let oauthConfiguration = Self.resolveOAuthConfiguration() else {
             cleanup(removeArtifacts: true)
-            phase = .failed("AIUsage could not find Gemini CLI OAuth configuration. Reinstall Gemini CLI or set AIUSAGE_GEMINI_OAUTH_CLIENT_ID / AIUSAGE_GEMINI_OAUTH_CLIENT_SECRET.")
+            phase = .failed("Charge could not find Gemini CLI OAuth configuration. Reinstall Gemini CLI or set AIUSAGE_GEMINI_OAUTH_CLIENT_ID / AIUSAGE_GEMINI_OAUTH_CLIENT_SECRET.")
             return
         }
         self.oauthConfiguration = oauthConfiguration
@@ -138,7 +138,7 @@ final class GeminiLoginCoordinator: ObservableObject {
             )
 
             phase = .waitingForBrowser
-            outputSummary = "Google sign-in opened in your browser. Finish authentication and AIUsage will connect the account automatically."
+            outputSummary = "Google sign-in opened in your browser. Finish authentication and Charge will connect the account automatically."
             if let authURL {
                 NSWorkspace.shared.open(authURL)
             }
@@ -180,7 +180,7 @@ final class GeminiLoginCoordinator: ObservableObject {
                   let requestURL = Self.extractRequestURL(from: request) else {
                 self.respond(
                     on: connection,
-                    html: Self.failureHTML(message: "AIUsage could not read the Gemini sign-in callback.")
+                    html: Self.failureHTML(message: "Charge could not read the Gemini sign-in callback.")
                 )
                 return
             }
@@ -496,7 +496,7 @@ final class GeminiLoginCoordinator: ObservableObject {
         <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;background:#f6f8fb;color:#111827;">
         <h2 style="margin:0 0 12px;">Gemini account connected</h2>
         \(accountLine)
-        <p>You can return to AIUsage now. This tab can be closed.</p>
+        <p>You can return to Charge now. This tab can be closed.</p>
         </body>
         </html>
         """
@@ -510,7 +510,7 @@ final class GeminiLoginCoordinator: ObservableObject {
         <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;background:#fff7f7;color:#7f1d1d;">
         <h2 style="margin:0 0 12px;">Gemini login failed</h2>
         <p>\(message)</p>
-        <p>You can return to AIUsage and try again.</p>
+        <p>You can return to Charge and try again.</p>
         </body>
         </html>
         """

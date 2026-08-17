@@ -10,6 +10,7 @@ struct ProviderDetailView: View {
     let accountEntry: ProviderAccountEntry?
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var refreshCoordinator: ProviderRefreshCoordinator
+    @EnvironmentObject var settings: AppSettings
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) var dismiss
     @State private var copiedMessage: String?
@@ -301,7 +302,10 @@ struct ProviderDetailView: View {
             
             VStack(spacing: 12) {
                 ForEach(provider.windows) { window in
-                    QuotaWindowRow(window: window)
+                    QuotaWindowRow(
+                        window: window,
+                        paceModeEnabled: settings.isQuotaPaceColorEnabled(providerId: provider.providerId)
+                    )
                 }
             }
         }
@@ -460,6 +464,7 @@ struct ProviderDetailView: View {
         case "kimi": return Color(red: 0.09, green: 0.51, blue: 1.0)
         case "kiro": return .purple
         case "codex": return .indigo
+        case "glm": return Color(red: 0.078, green: 0.722, blue: 0.651)
         case "droid": return .yellow
         case "minimax": return Color(red: 0.886, green: 0.087, blue: 0.494)
         case "warp": return .pink
@@ -517,6 +522,8 @@ struct ProviderDetailView: View {
 
 struct QuotaWindowRow: View {
     let window: QuotaWindow
+    /// 耗尽预警配色开关（服务商页按 providerId 开启）。
+    var paceModeEnabled: Bool = false
 
     private var isUnlimited: Bool {
         window.remainingPercent == nil
@@ -550,7 +557,7 @@ struct QuotaWindowRow: View {
                         .frame(height: 8)
 
                     if let remaining = window.remainingPercent {
-                        // Metered: green→red fill proportional to remaining
+                        // Metered: pace-mode → burn-rate prediction color; otherwise green→red by remaining
                         RoundedRectangle(cornerRadius: 4)
                             .fill(progressColor(remaining))
                             .frame(width: geometry.size.width * (remaining / 100), height: 8)
@@ -574,6 +581,14 @@ struct QuotaWindowRow: View {
     }
 
     private func progressColor(_ remaining: Double) -> Color {
+        if paceModeEnabled,
+           let level = QuotaPaceEvaluator.level(
+               remainingPercent: remaining,
+               windowLabel: window.label,
+               resetAt: window.resetAt
+           ) {
+            return level.solidColor
+        }
         if remaining > 50 {
             return .green
         } else if remaining > 20 {
@@ -692,4 +707,5 @@ struct CostPeriodCard: View {
     ProviderDetailView(provider: sampleProvider)
         .environmentObject(AppState.shared)
         .environmentObject(ProviderRefreshCoordinator.shared)
+        .environmentObject(AppSettings.shared)
 }

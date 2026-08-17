@@ -136,7 +136,7 @@ private enum CurrencyDisplayConstants {
 
 private enum NumberFormatterCache {
     static func currencyFormatter(symbol: String, fractionDigits: Int) -> NumberFormatter {
-        let key = "AIUsage.CurrencyFormatter.\(symbol).\(fractionDigits)"
+        let key = "Charge.CurrencyFormatter.\(symbol).\(fractionDigits)"
         if let formatter = Thread.current.threadDictionary[key] as? NumberFormatter {
             return formatter
         }
@@ -151,7 +151,7 @@ private enum NumberFormatterCache {
     }
 
     static func decimalFormatter() -> NumberFormatter {
-        let key = "AIUsage.DecimalFormatter"
+        let key = "Charge.DecimalFormatter"
         if let formatter = Thread.current.threadDictionary[key] as? NumberFormatter {
             return formatter
         }
@@ -265,6 +265,81 @@ struct StatsLegendChip: View {
 
 func parseISO8601(_ value: String) -> Date? {
     SharedFormatters.parseISO8601(value)
+}
+
+// MARK: - Quota Pace Coloring（“是否会用尽”配色模式）
+// 颜色不再只看剩余额度绝对值，而是比较「剩余额度 % vs 剩余时间 %」：
+//   绿色 safe     —— 额度消耗不快于时间流逝，撑得到窗口重置（含 100% 满额）
+//   黄色 warning  —— 额度落后时间 ≤ 10 个百分点，勉强撑到，注意用量
+//   红色 critical —— 额度落后时间 > 10 个百分点，按当前节奏会在重置前用尽
+// 由服务商页的开关按 providerId 启用；无法评估（无重置时间/未知窗口时长）时回退常规配色。
+
+enum QuotaPaceLevel {
+    case safe
+    case warning
+    case critical
+
+    /// 单色（与 QuotaTone / riskColor 同一调色板，保持视觉一致）
+    var solidColor: Color {
+        switch self {
+        case .safe:     return Color(red: 0.15, green: 0.78, blue: 0.40)
+        case .warning:  return Color(red: 0.96, green: 0.64, blue: 0.18)
+        case .critical: return Color(red: 0.92, green: 0.25, blue: 0.28)
+        }
+    }
+
+    /// 渐变对（与卡片语义渐变同一调色板）
+    var gradientColors: [Color] {
+        switch self {
+        case .safe:
+            return [Color(red: 0.37, green: 0.94, blue: 0.62), Color(red: 0.11, green: 0.74, blue: 0.39)]
+        case .warning:
+            return [Color(red: 1.00, green: 0.84, blue: 0.34), Color(red: 0.96, green: 0.56, blue: 0.17)]
+        case .critical:
+            return [Color(red: 1.00, green: 0.54, blue: 0.28), Color(red: 0.90, green: 0.20, blue: 0.29)]
+        }
+    }
+}
+
+enum QuotaPaceEvaluator {
+
+    /// 额度落后时间多少个百分点仍算“勉强撑到”（黄色）。
+    static let warningGapPercent = 10.0
+
+    /// 从窗口标签推断窗口总时长（秒）。识别不了的标签返回 nil（调用方回退常规配色）。
+    static func windowDuration(forLabel label: String?) -> TimeInterval? {
+        guard let label, !label.isEmpty else { return nil }
+        let lower = label.lowercased()
+        if lower.contains("5h") || lower.contains("5 h") || lower.contains("5-hour") {
+            return 5 * 3600
+        }
+        if lower.contains("week") { return 7 * 86_400 }
+        if lower.contains("month") { return 30 * 86_400 }
+        if lower.contains("day") || lower.contains("daily") { return 86_400 }
+        return nil
+    }
+
+    /// 计算耗尽预测档位。返回 nil 表示无法评估（缺重置时间 / 未知窗口时长 / 窗口已过期）。
+    static func level(
+        remainingPercent: Double,
+        windowLabel: String?,
+        resetAt: String?,
+        now: Date = Date()
+    ) -> QuotaPaceLevel? {
+        guard let resetAt, let resetDate = parseISO8601(resetAt) else { return nil }
+        guard let duration = windowDuration(forLabel: windowLabel), duration > 0 else { return nil }
+
+        let timeRemaining = resetDate.timeIntervalSince(now)
+        guard timeRemaining > 0 else { return nil }
+
+        let timePercent = min(max(timeRemaining / duration * 100, 0), 100)
+        let quotaPercent = min(max(remainingPercent, 0), 100)
+        let gap = quotaPercent - timePercent
+
+        if gap >= 0 { return .safe }
+        if gap >= -warningGapPercent { return .warning }
+        return .critical
+    }
 }
 
 func membershipBadgeTint(for label: String?) -> Color {

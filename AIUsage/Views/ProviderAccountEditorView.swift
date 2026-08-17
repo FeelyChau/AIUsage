@@ -18,6 +18,7 @@ struct ProviderAccountEditorView: View {
     @State var kimiAPIKey: String = ""
     @State var droidAPIKey: String = ""
     @State var miniMaxAPIKey: String = ""
+    @State var glmAPIKey: String = ""
     @State var showWebLogin = false
     @State var showCodexBrowser = false
     @State var candidates: [ProviderAuthCandidate] = []
@@ -122,6 +123,10 @@ struct ProviderAccountEditorView: View {
 
                 if providerId == "minimax" {
                     miniMaxKeyEntrySection
+                }
+
+                if providerId == "glm" {
+                    glmKeyEntrySection
                 }
 
                 if !candidates.isEmpty {

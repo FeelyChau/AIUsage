@@ -1282,6 +1282,12 @@
 /* Views/ProvidersView.swift */
 "providers.search.placeholder" = "搜索账号...";
 
+/* Views/ProviderAccountGroupSection.swift - Burn-rate coloring */
+"providers.pace_color.on" = "耗尽预警配色：开";
+"providers.pace_color.off" = "耗尽预警配色：关";
+"providers.pace_color.help" = "按是否会用尽着色：比较剩余额度与剩余时间，绿色＝撑得到重置；黄色＝额度比时间落后 10 个百分点内；红色＝按当前节奏会在重置前用尽。仅对已知时长的窗口（5 小时 / 周 / 月）生效。";
+"card.pace_color.hint" = "耗尽预警配色可在“服务商”页按应用开启：颜色按是否会用尽而非剩余额度档位显示。";
+
 /* Views/ProxyConfigEditorView.swift - Tab labels */
 "Proxy" = "代理设置";
 "Settings" = "可视化配置";

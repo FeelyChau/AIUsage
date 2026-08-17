@@ -70,7 +70,7 @@ final class CodexLoginCoordinator: ObservableObject {
 
         guard let codexExecutable = aiusageResolvedExecutable(named: "codex") else {
             cleanup(removeArtifacts: true)
-            phase = .failed("AIUsage could not find the Codex CLI. Install `@openai/codex` first.")
+            phase = .failed("Charge could not find the Codex CLI. Install `@openai/codex` first.")
             return
         }
 
@@ -202,7 +202,7 @@ final class CodexLoginCoordinator: ObservableObject {
                     return
                 }
 
-                phase = .failed("Codex login finished, but AIUsage could not find the new auth file.")
+                phase = .failed("Codex login finished, but Charge could not find the new auth file.")
                 outputSummary = Self.humanSummary(from: sanitized)
                     ?? "Codex login finished, but no auth file was produced."
                 return
@@ -260,7 +260,7 @@ final class CodexLoginCoordinator: ObservableObject {
                 }
             }
 
-            self.phase = .failed("Codex login finished, but AIUsage still could not find the new auth file.")
+            self.phase = .failed("Codex login finished, but Charge still could not find the new auth file.")
             self.outputSummary = "Codex login finished, but the refreshed auth file never appeared."
         }
     }

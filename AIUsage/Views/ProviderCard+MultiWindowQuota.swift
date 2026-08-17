@@ -6,6 +6,8 @@ import QuotaBackend
 struct MultiWindowQuotaView: View {
     let windows: [QuotaWindow]
     let accentColor: Color
+    /// 服务商页开关：是否用「剩余额度 vs 剩余时间」的耗尽预测色替代常规档位色。
+    var paceModeEnabled: Bool = false
 
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var settings: AppSettings
@@ -17,6 +19,7 @@ struct MultiWindowQuotaView: View {
         case "Weekly Window":  return "7天剩余"
         case "Code Review":    return "代码审查"
         case "Rate Limit":     return "频限明细"
+        case "Monthly MCP":    return "月度 MCP"
         default:               return label
         }
     }
@@ -37,7 +40,12 @@ struct MultiWindowQuotaView: View {
     private var barLayout: some View {
         VStack(spacing: 10) {
             ForEach(windows.prefix(2)) { window in
-                MultiWindowBarRow(window: window, label: windowLabel(window.label), accentColor: accentColor)
+                MultiWindowBarRow(
+                    window: window,
+                    label: windowLabel(window.label),
+                    accentColor: accentColor,
+                    paceModeEnabled: paceModeEnabled
+                )
                     .environmentObject(appState)
                     .environmentObject(settings)
             }
@@ -49,7 +57,12 @@ struct MultiWindowQuotaView: View {
     private var ringLayout: some View {
         HStack(spacing: 20) {
             ForEach(windows.prefix(2)) { window in
-                MultiWindowRingItem(window: window, label: windowLabel(window.label), accentColor: accentColor)
+                MultiWindowRingItem(
+                    window: window,
+                    label: windowLabel(window.label),
+                    accentColor: accentColor,
+                    paceModeEnabled: paceModeEnabled
+                )
                     .environmentObject(appState)
                     .environmentObject(settings)
             }
@@ -62,7 +75,12 @@ struct MultiWindowQuotaView: View {
     private var segmentsLayout: some View {
         VStack(spacing: 10) {
             ForEach(windows.prefix(2)) { window in
-                MultiWindowSegmentsRow(window: window, label: windowLabel(window.label), accentColor: accentColor)
+                MultiWindowSegmentsRow(
+                    window: window,
+                    label: windowLabel(window.label),
+                    accentColor: accentColor,
+                    paceModeEnabled: paceModeEnabled
+                )
                     .environmentObject(appState)
                     .environmentObject(settings)
             }
@@ -76,6 +94,7 @@ struct MultiWindowBarRow: View {
     let window: QuotaWindow
     let label: String
     let accentColor: Color
+    var paceModeEnabled: Bool = false
 
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var settings: AppSettings
@@ -97,7 +116,19 @@ struct MultiWindowBarRow: View {
         return String(format: "%.1f%%", rounded)
     }
 
+    private var paceLevel: QuotaPaceLevel? {
+        guard paceModeEnabled else { return nil }
+        return QuotaPaceEvaluator.level(
+            remainingPercent: clampedRemaining,
+            windowLabel: window.label,
+            resetAt: window.resetAt
+        )
+    }
+
     private var riskColor: Color {
+        if let paceLevel {
+            return paceLevel.solidColor
+        }
         switch clampedRemaining {
         case 70...: return Color(red: 0.15, green: 0.78, blue: 0.40)
         case 35...: return Color(red: 0.96, green: 0.64, blue: 0.18)
@@ -106,6 +137,9 @@ struct MultiWindowBarRow: View {
     }
 
     private var gradientColors: [Color] {
+        if let paceLevel {
+            return paceLevel.gradientColors
+        }
         switch clampedRemaining {
         case 70...: return [Color(red: 0.37, green: 0.94, blue: 0.62), Color(red: 0.11, green: 0.74, blue: 0.39)]
         case 35...: return [Color(red: 1.00, green: 0.84, blue: 0.34), Color(red: 0.96, green: 0.56, blue: 0.17)]
@@ -193,6 +227,7 @@ struct MultiWindowRingItem: View {
     let window: QuotaWindow
     let label: String
     let accentColor: Color
+    var paceModeEnabled: Bool = false
 
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var settings: AppSettings
@@ -214,7 +249,19 @@ struct MultiWindowRingItem: View {
         return String(format: "%.1f%%", rounded)
     }
 
+    private var paceLevel: QuotaPaceLevel? {
+        guard paceModeEnabled else { return nil }
+        return QuotaPaceEvaluator.level(
+            remainingPercent: clampedRemaining,
+            windowLabel: window.label,
+            resetAt: window.resetAt
+        )
+    }
+
     private var gradientColors: [Color] {
+        if let paceLevel {
+            return paceLevel.gradientColors
+        }
         switch clampedRemaining {
         case 70...: return [Color(red: 0.37, green: 0.94, blue: 0.62), Color(red: 0.11, green: 0.74, blue: 0.39)]
         case 35...: return [Color(red: 1.00, green: 0.84, blue: 0.34), Color(red: 0.96, green: 0.56, blue: 0.17)]
@@ -223,6 +270,9 @@ struct MultiWindowRingItem: View {
     }
 
     private var riskColor: Color {
+        if let paceLevel {
+            return paceLevel.solidColor
+        }
         switch clampedRemaining {
         case 70...: return Color(red: 0.15, green: 0.78, blue: 0.40)
         case 35...: return Color(red: 0.96, green: 0.64, blue: 0.18)
@@ -302,6 +352,7 @@ struct MultiWindowSegmentsRow: View {
     let window: QuotaWindow
     let label: String
     let accentColor: Color
+    var paceModeEnabled: Bool = false
 
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var settings: AppSettings
@@ -325,7 +376,19 @@ struct MultiWindowSegmentsRow: View {
         return String(format: "%.1f%%", rounded)
     }
 
+    private var paceLevel: QuotaPaceLevel? {
+        guard paceModeEnabled else { return nil }
+        return QuotaPaceEvaluator.level(
+            remainingPercent: clampedRemaining,
+            windowLabel: window.label,
+            resetAt: window.resetAt
+        )
+    }
+
     private var gradientColors: [Color] {
+        if let paceLevel {
+            return paceLevel.gradientColors
+        }
         switch clampedRemaining {
         case 70...: return [Color(red: 0.37, green: 0.94, blue: 0.62), Color(red: 0.11, green: 0.74, blue: 0.39)]
         case 35...: return [Color(red: 1.00, green: 0.84, blue: 0.34), Color(red: 0.96, green: 0.56, blue: 0.17)]
@@ -342,6 +405,9 @@ struct MultiWindowSegmentsRow: View {
     }
 
     private var riskColor: Color {
+        if let paceLevel {
+            return paceLevel.solidColor
+        }
         switch clampedRemaining {
         case 70...: return Color(red: 0.15, green: 0.78, blue: 0.40)
         case 35...: return Color(red: 0.96, green: 0.64, blue: 0.18)

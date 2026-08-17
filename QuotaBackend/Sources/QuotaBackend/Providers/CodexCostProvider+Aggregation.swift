@@ -104,4 +104,29 @@ extension CodexCostProvider {
         }
     }
 
+    func encodeModelBreakdown(_ agg: CodexAggregateBucket) -> [AnyCodable] {
+        let sorted = agg.models.values.sorted {
+            if $0.estimatedCostUsd != $1.estimatedCostUsd { return $0.estimatedCostUsd > $1.estimatedCostUsd }
+            return $0.totalTokens > $1.totalTokens
+        }
+        let totalCost = agg.estimatedCostUsd
+        let totalTokens = agg.totalTokens
+        return sorted.map { model -> AnyCodable in
+            let pct = totalCost > 0
+                ? roundUsd(model.estimatedCostUsd / totalCost * 100)
+                : (totalTokens > 0 ? roundUsd(Double(model.totalTokens) / Double(totalTokens) * 100) : 0)
+            return AnyCodable([
+                "model": AnyCodable(model.model),
+                "totalTokens": AnyCodable(model.totalTokens),
+                "inputTokens": AnyCodable(model.inputTokens),
+                "outputTokens": AnyCodable(model.outputTokens),
+                "cacheReadTokens": AnyCodable(model.cacheReadTokens),
+                "cacheCreateTokens": AnyCodable(model.cacheCreateTokens),
+                "estimatedCostUsd": AnyCodable(roundUsd(model.estimatedCostUsd)),
+                "estimatedCostDisplay": AnyCodable(formatCurrency(roundUsd(model.estimatedCostUsd))),
+                "percentage": AnyCodable(pct)
+            ] as [String: AnyCodable])
+        }
+    }
+
 }

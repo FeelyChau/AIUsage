@@ -16,7 +16,8 @@ extension ProviderRefreshCoordinator {
               let summary = result.summary else {
             return .failure()
         }
-        let converted = localizeProviderData(convertSummary(summary))
+        let raw = localizeProviderData(convertSummary(summary))
+        let converted = enrichGlmWindowAnchors([raw]).first ?? raw
         await accountStore.reconcileAccountRegistry(with: [converted])
 
         if let index = providers.firstIndex(where: { $0.id == converted.id }) {
@@ -116,8 +117,9 @@ extension ProviderRefreshCoordinator {
                 guard let summary = result.summary else { return nil }
                 return (localizeProviderData(convertSummary(summary)), result.ok)
             }
+            let convertedProviders = enrichGlmWindowAnchors(convertedResults.map(\.provider))
             let stabilizedResults = stabilizedBulkRefreshProviders(
-                convertedResults.map(\.provider),
+                convertedProviders,
                 preservingExistingFor: providerId
             )
             await accountStore.reconcileAccountRegistry(with: stabilizedResults)
@@ -132,7 +134,8 @@ extension ProviderRefreshCoordinator {
             )
         } else if let result = await engine.fetchSingle(id: providerId),
                   let summary = result.summary {
-            let converted = localizeProviderData(convertSummary(summary))
+            let raw = localizeProviderData(convertSummary(summary))
+            let converted = enrichGlmWindowAnchors([raw]).first ?? raw
             await accountStore.reconcileAccountRegistry(with: [converted])
             replaceProviderEntries(for: providerId, with: visibleProviders(from: [converted]))
             return .classified(
@@ -156,7 +159,7 @@ extension ProviderRefreshCoordinator {
             await accountStore.reconcileAccountRegistry(with: localizedProviders.map(\.provider))
             replaceProviderEntries(
                 for: providerId,
-                with: visibleProviders(from: localizedProviders.map(\.provider))
+                with: visibleProviders(from: enrichGlmWindowAnchors(localizedProviders.map(\.provider)))
             )
             return .classified(
                 totalResults: results.count,
@@ -186,7 +189,7 @@ extension ProviderRefreshCoordinator {
             guard let summary = result.summary else { return nil }
             return (localizeProviderData(convertSummary(summary)), result.ok)
         }
-        let stabilizedProviders = stabilizedBulkRefreshProviders(localizedProviders.map(\.provider))
+        let stabilizedProviders = stabilizedBulkRefreshProviders(enrichGlmWindowAnchors(localizedProviders.map(\.provider)))
         await accountStore.reconcileAccountRegistry(with: stabilizedProviders)
         providers = visibleProviders(from: stabilizedProviders)
         overview = localizeOverview(convertOverview(snapshot.overview))
@@ -206,7 +209,7 @@ extension ProviderRefreshCoordinator {
             let localizedProviders = dashboard.providers.map { wrapper in
                 (provider: localizeProviderData(wrapper.summary), ok: wrapper.ok)
             }
-            let stabilizedProviders = stabilizedBulkRefreshProviders(localizedProviders.map(\.provider))
+            let stabilizedProviders = stabilizedBulkRefreshProviders(enrichGlmWindowAnchors(localizedProviders.map(\.provider)))
             await accountStore.reconcileAccountRegistry(with: stabilizedProviders)
             providers = visibleProviders(from: stabilizedProviders)
             overview = localizeOverview(dashboard.overview)
@@ -596,5 +599,105 @@ extension ProviderRefreshCoordinator {
         }
 
         return score
+    }
+
+    // MARK: - GLM 5-hour rolling window anchor inference
+    //
+    // GLM Coding Plan 的 `/api/monitor/usage/quota/limit` 对 `TOKENS_LIMIT`（5 小时滚动 Token 窗口）
+    // 只返回已用百分比，不返回重置时间，因此 `nextResetAt` 一路为 nil、卡片没有重置倒计时。
+    // 这里在 App 端通过比对「本次刷新的剩余%」与「上一次的剩余%」，检测剩余从满额跳变为非满额的
+    // 那一刻，记为 5 小时周期起点（持久化），并合成 resetAt = 起点 + 5h 写回 `nextResetAt` /
+    // `windows[0].resetAt`，让既有的 `QuotaIndicatorView` 自动渲染倒计时。
+
+    /// GLM 5 小时滚动窗口的时长（秒）。
+    static let glmWindowDuration: TimeInterval = 5 * 3600
+
+    /// remaining% ≥ 此阈值视为「满额」（窗口未开始消耗或刚重置）。用容差吸收 GLM `percentage`
+    /// 的浮点 / 微小波动——严格判 100 会漏掉 99.99 这类刚重置的边缘值。
+    static let glmFullThreshold: Double = 99.5
+
+    /// 对一批刚抓取的 incoming provider 做 GLM 窗口起点推断与 resetAt 合成。
+    ///
+    /// - 非 GLM、或处于 error 态的项：原样透传（error 态交给 `stabilizedBulkRefreshProviders`
+    ///   回退到 existing，保留上次的 resetAt）。
+    /// - 冷启动（无历史起点且已部分使用）→ resetAt 留空，显示未知，直到首次观测到「满额→非满额」。
+    /// - 起点已过期（窗口已滚过且未观测到新跳变，例如 App 长期关闭）→ 清空，同样显示未知。
+    ///
+    /// 必须在写入 `providers` 之前调用，以便从旧 `providers` 读取上一次的剩余%。
+    @MainActor
+    func enrichGlmWindowAnchors(_ incoming: [ProviderData]) -> [ProviderData] {
+        guard incoming.contains(where: { $0.baseProviderId == "glm" }) else {
+            return incoming
+        }
+
+        let now = Date()
+        let previousById = Dictionary(providers.map { ($0.id, $0) }, uniquingKeysWith: { current, _ in current })
+        var anchors = settings.glmWindowStartById
+        var anchorsChanged = false
+
+        let enriched = incoming.map { provider -> ProviderData in
+            guard provider.baseProviderId == "glm", provider.status != .error else {
+                return provider
+            }
+
+            let id = provider.id
+            let currRemaining = provider.remainingPercentValue
+            let prevRemaining = previousById[id]?.remainingPercentValue
+
+            var anchor = anchors[id]
+
+            if currRemaining >= Self.glmFullThreshold {
+                // 满额：清空起点，等待下次「满额 → 非满额」跳变。
+                anchor = nil
+            } else {
+                // 检测到「满额 → 非满额」跳变 → 记录新窗口起点。
+                if let prev = prevRemaining, prev >= Self.glmFullThreshold {
+                    anchor = now
+                }
+                // 起点已过期 → 清空（避免拿上一个窗口的起点算出已经过去的 resetAt）。
+                if let existing = anchor, now >= existing.addingTimeInterval(Self.glmWindowDuration) {
+                    anchor = nil
+                }
+            }
+
+            // 同步持久化状态（仅在变化时标记，最后一次性写回以减少 sink 抖动）。
+            if let anchor {
+                if anchors[id] != anchor {
+                    anchors[id] = anchor
+                    anchorsChanged = true
+                }
+            } else if anchors.removeValue(forKey: id) != nil {
+                anchorsChanged = true
+            }
+
+            // 合成 resetAt：仅当起点有效且尚未过期。
+            let resetAt: String?
+            if let anchor, now < anchor.addingTimeInterval(Self.glmWindowDuration) {
+                resetAt = SharedFormatters.iso8601String(from: anchor.addingTimeInterval(Self.glmWindowDuration))
+            } else {
+                resetAt = nil
+            }
+
+            return applyGlmReset(provider, resetAt: resetAt)
+        }
+
+        if anchorsChanged {
+            settings.glmWindowStartById = anchors
+        }
+
+        return enriched
+    }
+
+    /// 写入 GLM provider 的 `nextResetAt` 与 primary 窗口（`windows[0]`）。
+    /// API 已提供真实 resetAt（parseLimitWindow 从 nextResetTime 解析）时优先保留，合成值仅作回退。
+    private func applyGlmReset(_ provider: ProviderData, resetAt: String?) -> ProviderData {
+        var updated = provider
+        if updated.nextResetAt == nil {
+            updated.nextResetAt = resetAt
+        }
+        if !updated.windows.isEmpty, updated.windows[0].resetAt == nil {
+            updated.windows[0].resetAt = resetAt
+        }
+        return updated
     }
 }

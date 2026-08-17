@@ -34,6 +34,7 @@ class AppState: ObservableObject {
         ProviderCatalogItem(id: "gemini", titleEn: "Gemini CLI", titleZh: "Gemini CLI", summaryEn: "Gemini CLI project quotas and model-family windows", summaryZh: "Gemini CLI 项目配额与模型族窗口", channel: "cli", kind: .official),
         ProviderCatalogItem(id: "kimi", titleEn: "Kimi Code", titleZh: "Kimi Code", summaryEn: "Kimi Code subscription weekly usage and rolling rate-limit windows", summaryZh: "Kimi Code 订阅的本周用量与滚动频控窗口", channel: "cli", kind: .official),
         ProviderCatalogItem(id: "minimax", titleEn: "MiniMax Token Plan", titleZh: "MiniMax Token Plan", summaryEn: "MiniMax Token Plan 5-hour rolling and weekly subscription credits", summaryZh: "MiniMax Token Plan 5 小时滚动与周窗口的订阅额度", channel: "cli", kind: .official),
+        ProviderCatalogItem(id: "glm", titleEn: "GLM", titleZh: "GLM", summaryEn: "GLM Coding Plan 5-hour rolling token and monthly MCP tool quotas", summaryZh: "GLM Coding Plan 5 小时滚动 Token 与月度 MCP 工具配额", channel: "cli", kind: .official),
         ProviderCatalogItem(id: "droid", titleEn: "Droid", titleZh: "Droid", summaryEn: "Token-heavy usage pools and remaining allowances", summaryZh: "以 token 为主的额度池与剩余额度", channel: "cli", kind: .official),
         ProviderCatalogItem(id: "claude", titleEn: "Claude Code", titleZh: "Claude Code", summaryEn: "Local token and cost ledger from Claude proxy usage", summaryZh: "基于 Claude 代理用量的本地 Token 与费用账本", channel: "local", kind: .costTracking),
         ProviderCatalogItem(id: "codex-cost", titleEn: "Codex", titleZh: "Codex", summaryEn: "Proxy cost ledger plus non-proxy Codex token usage", summaryZh: "Codex 代理费用账本与非代理 Token 用量", channel: "local", kind: .costTracking)
@@ -97,6 +98,11 @@ class AppState: ObservableObject {
         return Set(arr)
     }()
 
+    /// Cached provider account groups — recomputed only when underlying data changes.
+    /// See `AppState+ProviderGrouping.swift` for invalidation logic.
+    @Published var providerAccountGroups: [ProviderAccountGroup] = []
+    var groupCachingCancellables = Set<AnyCancellable>()
+
     var unreadAlertCount: Int {
         let alerts = overview?.alerts ?? []
         return alerts.filter { !readAlertIds.contains($0.id) }.count
@@ -140,8 +146,14 @@ class AppState: ObservableObject {
         activationManager.detectActiveCodexAccount()
         activationManager.detectActiveGeminiAccount()
 
+        // Debounced forwarding: rapid @Published changes within 50ms are
+        // coalesced into a single objectWillChange, preventing cascading
+        // re-renders that peg the CPU at 99% during refresh operations.
+        let debounceInterval: RunLoop.SchedulerTimeType.Stride = .milliseconds(50)
+
         activationManager.objectWillChange
             .receive(on: RunLoop.main)
+            .debounce(for: debounceInterval, scheduler: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
             }
@@ -149,6 +161,7 @@ class AppState: ObservableObject {
 
         accountStore.objectWillChange
             .receive(on: RunLoop.main)
+            .debounce(for: debounceInterval, scheduler: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
             }
@@ -156,6 +169,7 @@ class AppState: ObservableObject {
 
         settings.objectWillChange
             .receive(on: RunLoop.main)
+            .debounce(for: debounceInterval, scheduler: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
             }
@@ -163,10 +177,37 @@ class AppState: ObservableObject {
 
         refreshCoordinator.objectWillChange
             .receive(on: RunLoop.main)
+            .debounce(for: debounceInterval, scheduler: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
             }
             .store(in: &cancellables)
+
+        // Kick off provider group caching (wires up invalidation pipeline).
+        setupProviderGroupCaching()
+
+        // Respond to macOS memory pressure by clearing non-essential caches.
+        DispatchQueue.global(qos: .utility).async {
+            let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical])
+            source.setEventHandler {
+                DispatchQueue.main.async {
+                    let flags = source.data
+                    guard flags.contains(.warning) || flags.contains(.critical) else { return }
+                    Self.clearNonEssentialCaches()
+                }
+            }
+            source.resume()
+        }
+    }
+
+    private static func clearNonEssentialCaches() {
+        // Clear provider group cache (will be lazily recomputed on next access)
+        shared.providerAccountGroups = []
+        shared.groupCachingCancellables = Set<AnyCancellable>()
+        shared.setupProviderGroupCaching()
+
+        // Trim old timeline data if providers hold more than 30 days of hourly data
+        shared.refreshCoordinator.trimStaleData()
     }
 
     func registerMainWindowPresenter(_ presenter: @escaping (AppSection) -> Void) {

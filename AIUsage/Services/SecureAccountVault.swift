@@ -2,12 +2,12 @@ import Foundation
 import Security
 import os.log
 
-private let vaultLog = Logger(subsystem: "com.aiusage.desktop", category: "SecureAccountVault")
+private let vaultLog = Logger(subsystem: "com.charge.macos", category: "SecureAccountVault")
 
 final class SecureAccountVault: @unchecked Sendable {
     nonisolated static let shared = SecureAccountVault()
 
-    private let service = "com.aiusage.desktop.providerAccounts"
+    private let service = "com.charge.macos.providerAccounts"
     private let account = "registry"
 
     // Ad-hoc signed builds (no Apple Developer Team) can't satisfy the

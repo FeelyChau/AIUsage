@@ -1,17 +1,54 @@
 import Foundation
+import Combine
 import QuotaBackend
 
-// MARK: - Provider account grouping
-// Pure read-only projections over `providerCatalog`, `providers` and
-// `accountStore`. Pulled out of `AppState` to keep the coordinator under the
-// 400-line ceiling. No new logic here — moves only.
+// MARK: - Provider account grouping (cached)
+// Cached projection over `providerCatalog`, `providers` and `accountStore`.
+// The result is stored in `AppState.providerAccountGroups` and only recomputed
+// when the underlying data actually changes, eliminating the O(n²) recomputation
+// that previously happened on every SwiftUI render pass.
 
 extension AppState {
 
-    var providerAccountGroups: [ProviderAccountGroup] {
+    /// Wires up cache invalidation pipelines. Called once from `AppState.init()`.
+    func setupProviderGroupCaching() {
+        // Coalesce rapid changes: wait 80ms after the last change before recomputing.
+        let debounce: RunLoop.SchedulerTimeType.Stride = .milliseconds(80)
+
+        // Invalidate when providers list changes
+        refreshCoordinator.$providers
+            .receive(on: RunLoop.main)
+            .debounce(for: debounce, scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.recomputeProviderAccountGroups()
+            }
+            .store(in: &groupCachingCancellables)
+
+        // Invalidate when selected provider IDs change
+        $selectedProviderIds
+            .receive(on: RunLoop.main)
+            .debounce(for: debounce, scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.recomputeProviderAccountGroups()
+            }
+            .store(in: &groupCachingCancellables)
+
+        // Invalidate when account store changes
+        accountStore.objectWillChange
+            .receive(on: RunLoop.main)
+            .debounce(for: debounce, scheduler: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.recomputeProviderAccountGroups()
+            }
+            .store(in: &groupCachingCancellables)
+    }
+
+    // MARK: - Internal
+
+    func recomputeProviderAccountGroups() {
         let liveProvidersById = Dictionary(grouping: providers, by: \.baseProviderId)
 
-        return providerCatalog
+        providerAccountGroups = providerCatalog
             .filter { item in
                 selectedProviderIds.contains(item.id)
                     || accountStore.accountRegistry.contains(where: { $0.providerId == item.id && !$0.isHidden })

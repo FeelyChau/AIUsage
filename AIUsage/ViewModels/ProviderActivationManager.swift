@@ -3,7 +3,7 @@ import Combine
 import QuotaBackend
 import os.log
 
-private let providerActivationLog = Logger(subsystem: "com.aiusage.desktop", category: "ProviderActivation")
+private let providerActivationLog = Logger(subsystem: "com.charge.macos", category: "ProviderActivation")
 
 extension Notification.Name {
     /// Codex 订阅账号即将激活（写 ~/.codex/auth.json）。Codex 代理监听此通知后自动停用，

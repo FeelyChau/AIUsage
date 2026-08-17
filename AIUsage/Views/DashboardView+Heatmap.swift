@@ -144,6 +144,7 @@ struct LocalTokenUsageHeatmap: View {
     // 用静态缓存按「日 + 轨道 + provider 指纹(id@fetchedAt)」记忆：移动鼠标 / 切换轨道时直接命中，
     // 不再每次都重聚合全年数据。指纹含 fetchedAt（刷新即变）和日桶（跨午夜即变），保证不取到陈旧网格。
     private static var snapshotCache: [String: HeatmapSnapshot] = [:]
+    private static let maxSnapshotCacheSize = 8
 
     private var snapshotSignature: String {
         let dayBucket = Int(Date().timeIntervalSince1970 / 86_400)
@@ -158,7 +159,10 @@ struct LocalTokenUsageHeatmap: View {
         let key = snapshotSignature
         if let cached = Self.snapshotCache[key] { return cached }
         let snap = computeSnapshot()
-        if Self.snapshotCache.count > 16 { Self.snapshotCache.removeAll() }
+        // LRU eviction: remove oldest entry when cache is full
+        if Self.snapshotCache.count >= Self.maxSnapshotCacheSize {
+            Self.snapshotCache.removeAll()
+        }
         Self.snapshotCache[key] = snap
         return snap
     }

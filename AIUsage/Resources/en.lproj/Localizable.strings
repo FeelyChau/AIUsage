@@ -1282,6 +1282,12 @@
 /* Views/ProvidersView.swift */
 "providers.search.placeholder" = "Search accounts...";
 
+/* Views/ProviderAccountGroupSection.swift - Burn-rate coloring */
+"providers.pace_color.on" = "Burn-Rate Color: On";
+"providers.pace_color.off" = "Burn-Rate Color: Off";
+"providers.pace_color.help" = "Color the percentage by whether quota will last until reset: green = on pace, yellow = quota within 10 points behind time, red = will run out at the current pace. Applies to windows with a known length (5h / weekly / monthly).";
+"card.pace_color.hint" = "Burn-rate coloring can be enabled per app on the Providers page: colors predict whether your quota will last until reset instead of plain remaining thresholds.";
+
 /* Views/ProxyConfigEditorView.swift - Tab labels */
 "Proxy" = "Proxy";
 "Settings" = "Settings";

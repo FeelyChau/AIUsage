@@ -136,7 +136,7 @@ extension ProviderAccountEditorView {
             startedAt: codexLogin.startedAt
         ) else {
             await MainActor.run {
-                errorMessage = L("Login succeeded in the browser, but AIUsage could not find the new Codex session yet.", "网页登录已经成功，但 AIUsage 暂时还没有找到新的 Codex 会话。")
+                errorMessage = L("Login succeeded in the browser, but Charge could not find the new Codex session yet.", "网页登录已经成功，但 Charge 暂时还没有找到新的 Codex 会话。")
             }
             return
         }
@@ -146,7 +146,7 @@ extension ProviderAccountEditorView {
     func handleGeminiLoginSuccess() async {
         guard let authFileURL = geminiLogin.importedAuthFileURL else {
             await MainActor.run {
-                errorMessage = L("Google sign-in succeeded, but AIUsage could not find the Gemini auth file.", "Google 登录已经成功，但 AIUsage 没有找到 Gemini 的认证文件。")
+                errorMessage = L("Google sign-in succeeded, but Charge could not find the Gemini auth file.", "Google 登录已经成功，但 Charge 没有找到 Gemini 的认证文件。")
             }
             return
         }
@@ -174,7 +174,7 @@ extension ProviderAccountEditorView {
     func handleAntigravityLoginSuccess() async {
         guard let authFileURL = antigravityLogin.importedAuthFileURL else {
             await MainActor.run {
-                errorMessage = L("Google sign-in succeeded, but AIUsage could not find the Antigravity auth file.", "Google 登录已经成功，但 AIUsage 没有找到 Antigravity 的认证文件。")
+                errorMessage = L("Google sign-in succeeded, but Charge could not find the Antigravity auth file.", "Google 登录已经成功，但 Charge 没有找到 Antigravity 的认证文件。")
             }
             return
         }
@@ -203,8 +203,8 @@ extension ProviderAccountEditorView {
         guard let authFileURL = kiroLogin.importedAuthFileURL else {
             await MainActor.run {
                 errorMessage = L(
-                    "Kiro sign-in succeeded, but AIUsage could not find the auth file.",
-                    "Kiro 登录已成功，但 AIUsage 没有找到认证文件。"
+                    "Kiro sign-in succeeded, but Charge could not find the auth file.",
+                    "Kiro 登录已成功，但 Charge 没有找到认证文件。"
                 )
             }
             return
@@ -238,8 +238,8 @@ extension ProviderAccountEditorView {
         guard let token = copilotLogin.githubToken, !token.isEmpty else {
             await MainActor.run {
                 errorMessage = L(
-                    "GitHub sign-in succeeded, but AIUsage did not receive a token.",
-                    "GitHub 登录已成功，但 AIUsage 未收到 token。"
+                    "GitHub sign-in succeeded, but Charge did not receive a token.",
+                    "GitHub 登录已成功，但 Charge 未收到 token。"
                 )
             }
             return
@@ -431,6 +431,33 @@ extension ProviderAccountEditorView {
                     refreshCandidates()
                 }
                 _ = await refreshCoordinator.fetchSingleProvider("droid")
+                await MainActor.run { dismiss() }
+            }
+        }
+    }
+
+    func connectGlmAPIKey() {
+        let key = glmAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else {
+            errorMessage = L("Enter your GLM auth token first.", "请先填写 GLM Auth Token。")
+            return
+        }
+        sessionMonitorTask?.cancel()
+        Task {
+            await withWorkingState {
+                let (credential, usage) = try await ProviderAuthManager.authenticateManualCredential(
+                    providerId: "glm",
+                    authMethod: .apiKey,
+                    value: key,
+                    suggestedLabel: nil
+                )
+                try await MainActor.run {
+                    try appState.registerAuthenticatedCredential(credential, usage: usage, note: nil)
+                    statusMessage = L("Account connected.", "账号已连接。")
+                    glmAPIKey = ""
+                    refreshCandidates()
+                }
+                _ = await refreshCoordinator.fetchSingleProvider("glm")
                 await MainActor.run { dismiss() }
             }
         }

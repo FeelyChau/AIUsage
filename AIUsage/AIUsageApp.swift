@@ -5,142 +5,44 @@ import UserNotifications
 import AppKit
 import os
 
-private let appDelegateLog = Logger(subsystem: "com.aiusage.desktop", category: "AppDelegate")
-private let sparkleLog = Logger(subsystem: "com.aiusage.desktop", category: "Sparkle")
+private let appDelegateLog = Logger(subsystem: "com.charge.macos", category: "AppDelegate")
+private let sparkleLog = Logger(subsystem: "com.charge.macos", category: "Sparkle")
 
 // MARK: - Sparkle Controller
-// 封装 Sparkle 自动更新：启动静默探测 + Sparkle 2 「温和提醒」。
-// 后台/计划内发现新版本时不弹系统大窗，只点亮 `availableUpdateVersion`，
-// 由侧边栏底部的更新按钮承接；用户点击后再走 Sparkle 标准更新流程（发行说明 → 安装并自动重启）。
-final class SparkleController: NSObject, ObservableObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
-    @Published var canCheckForUpdates = false
-    @Published private(set) var automaticallyChecksForUpdates = false
-    /// 发现的新版本号（`displayVersionString`）。非空 → 左下角浮现更新按钮。
+// 已被禁用：自动升级检测/静默探测/检查更新入口全部停用。`SparkleController` 保留为占位，
+// 引用此对象的位置维持编译兼容（命令菜单、Settings 升级卡、ContentView 启动探测等）。
+final class SparkleController: NSObject, ObservableObject {
+    @Published var canCheckForUpdates: Bool = false
+    @Published private(set) var automaticallyChecksForUpdates: Bool = false
     @Published private(set) var availableUpdateVersion: String?
 
-    private var updaterController: SPUStandardUpdaterController!
-    /// 上次静默探测的时间，对「同一个 SparkleController 实例期间反复触发探测」做最小间隔节流：
-    /// 既覆盖关窗→重开、切应用回来等场景，又避免被 SwiftUI 视图反复 appear/disappear 时打爆 appcast。
-    private var lastLaunchProbeAt: Date?
-    /// 同一进程内两次静默探测之间的最小间隔。15 分钟兼顾「切回前台能很快发现新版本」与「不刷爆 GitHub raw」。
-    private static let launchProbeMinInterval: TimeInterval = 900
-    private var didBecomeActiveObserver: NSObjectProtocol?
+    /// 已停用——保持 API 兼容。空操作。
+    func startLaunchUpdateProbeIfNeeded() {}
 
-    override init() {
-        super.init()
-        updaterController = SPUStandardUpdaterController(
-            startingUpdater: true,
-            updaterDelegate: self,
-            userDriverDelegate: self
-        )
-        let updater = updaterController.updater
-        updater.publisher(for: \.canCheckForUpdates)
-            .assign(to: &$canCheckForUpdates)
-        updater.publisher(for: \.automaticallyChecksForUpdates)
-            .assign(to: &$automaticallyChecksForUpdates)
+    /// 已停用——保持 API 兼容。
+    func checkForUpdates() {}
 
-        // 应用从后台/被遮挡状态切回前台时也探测一次。
-        // SwiftUI Window 在「关窗→重开」时并不保证 .task 会重新 fire，靠这个 fallback 兜底。
-        didBecomeActiveObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didBecomeActiveNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.startLaunchUpdateProbeIfNeeded()
-        }
-    }
-
-    deinit {
-        if let didBecomeActiveObserver {
-            NotificationCenter.default.removeObserver(didBecomeActiveObserver)
-        }
-    }
-
-    /// 启动 / 主窗口重新可见 / 应用切回前台时调用：不弹任何 UI，发现新版本则点亮更新按钮。
-    /// 距离上次探测不足 `launchProbeMinInterval` 时直接跳过。
-    func startLaunchUpdateProbeIfNeeded() {
-        if let last = lastLaunchProbeAt,
-           Date().timeIntervalSince(last) < Self.launchProbeMinInterval {
-            return
-        }
-        lastLaunchProbeAt = Date()
-        sparkleLog.info("Launch probe firing")
-        updaterController.updater.checkForUpdateInformation()
-    }
-
-    /// 用户主动点击「检查更新」或左下角更新按钮：走 Sparkle 标准更新流程。
-    func checkForUpdates() {
-        updaterController.updater.checkForUpdates()
-    }
-
+    /// 已停用——保持 API 兼容。
     func setAutoCheckEnabled(_ enabled: Bool) {
-        updaterController.updater.automaticallyChecksForUpdates = enabled
-    }
-
-    // MARK: - SPUStandardUserDriverDelegate (温和提醒)
-
-    var supportsGentleScheduledUpdateReminders: Bool { true }
-
-    func standardUserDriverShouldHandleShowingScheduledUpdate(
-        _ update: SUAppcastItem,
-        andInImmediateFocus immediateFocus: Bool
-    ) -> Bool {
-        // 计划内（后台）更新一律交给我们的温和提醒，不抢焦点弹大窗。
-        false
-    }
-
-    func standardUserDriverWillHandleShowingUpdate(
-        _ handleShowingUpdate: Bool,
-        forUpdate update: SUAppcastItem,
-        state: SPUUserUpdateState
-    ) {
-        // 标准驱动将自行展示（用户主动检查）时不点亮按钮，避免重复提示。
-        guard !handleShowingUpdate else { return }
-        availableUpdateVersion = update.displayVersionString
-    }
-
-    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
-        availableUpdateVersion = nil
-    }
-
-    func standardUserDriverWillFinishUpdateSession() {
-        availableUpdateVersion = nil
-    }
-
-    // MARK: - SPUUpdaterDelegate (静默探测结果)
-
-    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
-        sparkleLog.info("Found valid update: \(item.displayVersionString, privacy: .public)")
-        availableUpdateVersion = item.displayVersionString
-    }
-
-    func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
-        availableUpdateVersion = nil
-    }
-
-    func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
-        let ns = error as NSError
-        sparkleLog.error("Updater aborted: \(ns.domain, privacy: .public) #\(ns.code, privacy: .public) — \(ns.localizedDescription, privacy: .public)")
+        automaticallyChecksForUpdates = enabled
     }
 }
 
 @main
-struct AIUsageApp: App {
+struct ChargeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var appState = AppState.shared
     @ObservedObject private var appSettings = AppSettings.shared
-    @ObservedObject private var proxyViewModel = ProxyViewModel.shared
     @StateObject private var sparkle = SparkleController()
     
     var body: some Scene {
-        Window("AIUsage", id: AppState.mainWindowID) {
+        Window("Charge", id: AppState.mainWindowID) {
             ContentView()
                 .environmentObject(appState)
                 .environmentObject(ProviderActivationManager.shared)
                 .environmentObject(ProviderRefreshCoordinator.shared)
                 .environmentObject(AccountStore.shared)
                 .environmentObject(appSettings)
-                .environmentObject(proxyViewModel)
                 .environmentObject(sparkle)
                 .frame(minWidth: 900, idealWidth: 1100, minHeight: 600, idealHeight: 700)
                 .preferredColorScheme(appSettings.resolvedColorScheme)
@@ -199,7 +101,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        ProxyViewModel.shared.flushPersistence()
+        // 用量统计的 JSONL 扫描为只读，无需在应用退出时落盘。
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -227,7 +129,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             let hostingView = NSHostingView(
                 rootView: StatusBarItemView(
                     appState: AppState.shared,
-                    refreshCoordinator: ProviderRefreshCoordinator.shared,
                     settings: AppSettings.shared
                 )
             )
@@ -312,7 +213,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: L("Settings...", "设置..."), action: #selector(openSettings), keyEquivalent: ""))
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: L("Quit AIUsage", "退出 AIUsage"), action: #selector(quit), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: L("Quit Charge", "退出 Charge"), action: #selector(quit), keyEquivalent: ""))
 
         for item in menu.items { item.target = self }
 

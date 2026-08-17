@@ -21,7 +21,12 @@ struct ProviderIconView: View {
 
     /// 已按目标点尺寸归一化的 NSImage 缓存（线程安全）。同一 asset+size 的归一化结果跨渲染复用，
     /// 避免每次 body 重算 copy/resize（拖拽等高频重绘场景尤甚）。
-    private static let resizedCache = NSCache<NSString, NSImage>()
+    private static let resizedCache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 50
+        cache.totalCostLimit = 10_485_760 // 10 MB
+        return cache
+    }()
 
     private var brandImage: NSImage? {
         let cacheKey = "\(assetName)@\(Int(size.rounded()))" as NSString
@@ -77,9 +82,11 @@ struct ProviderIconView: View {
         case "kimi":    return "moon.stars.fill"
         case "kiro":    return "cloud.fill"
         case "codex", "codex-cost": return "brain.head.profile"
+        case "glm":     return "g.circle.fill"
         case "droid":   return "cpu"
         case "minimax": return "m.circle.fill"
         case "warp":    return "terminal"
+        case "zai":     return "z.circle.fill"
         default:        return "cube.fill"
         }
     }
@@ -94,9 +101,11 @@ struct ProviderIconView: View {
         case "kimi":    return Color(red: 0.09, green: 0.51, blue: 1.0)
         case "kiro":    return .purple
         case "codex", "codex-cost": return .indigo
+        case "glm":     return Color(red: 0.078, green: 0.722, blue: 0.651)
         case "droid":   return .yellow
         case "minimax": return Color(red: 0.886, green: 0.087, blue: 0.494)
         case "warp":    return .pink
+        case "zai":     return Color(red: 0.20, green: 0.55, blue: 0.95)
         default:        return .gray
         }
     }

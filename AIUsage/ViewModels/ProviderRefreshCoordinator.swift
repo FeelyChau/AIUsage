@@ -3,7 +3,7 @@ import Combine
 import os.log
 import QuotaBackend
 
-internal let providerRefreshLog = Logger(subsystem: "com.aiusage.desktop", category: "ProviderRefresh")
+internal let providerRefreshLog = Logger(subsystem: "com.charge.macos", category: "ProviderRefresh")
 
 // MARK: - ProviderRefreshCoordinator
 // Owns provider snapshot refresh, dashboard fetch, localization of fetched data, and account-registry reconciliation.
@@ -101,6 +101,26 @@ final class ProviderRefreshCoordinator: ObservableObject {
 
     // MARK: - Public refresh API
 
+    /// Clear non-essential cached data to reduce memory footprint.
+    /// Called under memory pressure; safe to invoke from any thread.
+    func trimStaleData() {
+        Task { @MainActor in
+            // Evict discovery failure backoff entries older than cooldown
+            let cutoff = Date().addingTimeInterval(-discoveryFailureCooldown)
+            discoveryFailureBackoff = discoveryFailureBackoff.filter { $0.value > cutoff }
+
+            // Trim provider refresh time history (keep last 50)
+            if providerRefreshTimes.count > 50 {
+                let sorted = providerRefreshTimes.sorted { $0.value > $1.value }
+                providerRefreshTimes = Dictionary(sorted.prefix(50).map { ($0.key, $0.value) }) { _, last in last }
+            }
+            if accountRefreshTimes.count > 50 {
+                let sorted = accountRefreshTimes.sorted { $0.value > $1.value }
+                accountRefreshTimes = Dictionary(sorted.prefix(50).map { ($0.key, $0.value) }) { _, last in last }
+            }
+        }
+    }
+
     func refreshAllProviders() {
         Task { @MainActor in
             guard !isRefreshingAllProviders else { return }
@@ -112,9 +132,7 @@ final class ProviderRefreshCoordinator: ObservableObject {
 
     func refreshLocalTokenStatsOnly() {
         Task { @MainActor in
-            // Claude（及 Codex 代理轨）统计读取代理用量永久归档；先把待写入的脏日期
-            // 入档落盘，确保引擎随后读到的归档反映最新请求。
-            ProxyViewModel.shared.flushPersistence()
+            // 用量统计改为只读扫描本地 JSONL，刷新时无需落盘归档。
             // Fan-out so a slow `codex-cost` (300s archive timeout) cannot
             // hold up Claude's refresh. Each call goes through
             // `refreshingProviderIDs` so concurrent refreshes of the same

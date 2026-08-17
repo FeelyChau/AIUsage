@@ -55,6 +55,7 @@ public enum UsageNormalizer {
         "cursor":  ThemeInfo(accent: "emerald",glow: "#4dd4aa"),
         "droid":   ThemeInfo(accent: "amber",  glow: "#ffb34d"),
         "gemini":  ThemeInfo(accent: "iris",   glow: "#7f8cff"),
+        "glm":     ThemeInfo(accent: "teal",   glow: "#14b8a6"),
         "kimi":    ThemeInfo(accent: "blue",   glow: "#1783ff"),
         "kiro":    ThemeInfo(accent: "violet", glow: "#9046ff"),
         "minimax": ThemeInfo(accent: "magenta",glow: "#e2167e"),
@@ -110,6 +111,7 @@ public enum UsageNormalizer {
         case "copilot": return normalizeCopilot(base: &base, usage: usage)
         case "codex":   return normalizeCodex(base: &base, usage: usage)
         case "gemini":  return normalizeGemini(base: &base, usage: usage)
+        case "glm":     return normalizeGlm(base: &base, usage: usage)
         case "kimi":    return normalizeKimi(base: &base, usage: usage)
         case "kiro":    return normalizeKiro(base: &base, usage: usage)
         case "minimax": return normalizeMiniMax(base: &base, usage: usage)
@@ -521,6 +523,8 @@ public enum UsageNormalizer {
             return "Claude Code"
         case "copilot":
             return "Copilot"
+        case "glm":
+            return "GLM"
         case "gemini":
             return "Gemini CLI"
         default:

@@ -6,7 +6,7 @@ import SwiftUI
 
 struct StatsHubView: View {
     var body: some View {
-        ProxyStatsView()
+        UsageStatsView()
     }
 }
 

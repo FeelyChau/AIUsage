@@ -25,11 +25,7 @@ let package = Package(
             dependencies: ["QuotaBackend", "QuotaServerCore"],
             path: "Sources/QuotaServer",
             exclude: [
-                "QuotaHTTPServer.swift",
-                "QuotaHTTPServer+ClaudeProxy.swift",
-                "QuotaHTTPServer+CodexProxy.swift",
-                "QuotaHTTPServer+Passthrough.swift",
-                "QuotaHTTPServer+TLS.swift",
+                "QuotaHTTPServer.swift"
             ],
             sources: ["main.swift"]
         ),

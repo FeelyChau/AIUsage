@@ -87,12 +87,22 @@ struct ProviderCard: View {
 
             if useMultiWindowLayout {
                 Spacer(minLength: 0)
-                MultiWindowQuotaView(windows: provider.windows, accentColor: accentColor)
+                MultiWindowQuotaView(
+                    windows: provider.windows,
+                    accentColor: accentColor,
+                    paceModeEnabled: settings.isQuotaPaceColorEnabled(providerId: provider.providerId)
+                )
             } else {
                 Spacer(minLength: 0)
 
                 if let remaining = provider.remainingPercent {
-                    QuotaIndicatorView(remainingPercent: remaining, accentColor: accentColor, resetAt: provider.nextResetAt)
+                    QuotaIndicatorView(
+                        remainingPercent: remaining,
+                        accentColor: accentColor,
+                        resetAt: provider.nextResetAt,
+                        windowLabel: paceWindowLabel,
+                        paceModeEnabled: settings.isQuotaPaceColorEnabled(providerId: provider.providerId)
+                    )
                 } else {
                     Color.clear.frame(height: quotaIndicatorPlaceholderHeight)
                 }
@@ -315,6 +325,7 @@ struct ProviderCard: View {
         case "kimi": return Color(red: 0.09, green: 0.51, blue: 1.0)
         case "kiro": return .purple
         case "codex": return .indigo
+        case "glm": return Color(red: 0.078, green: 0.722, blue: 0.651)
         case "droid": return .yellow
         case "minimax": return Color(red: 0.886, green: 0.087, blue: 0.494)
         case "warp": return .pink
@@ -362,9 +373,20 @@ struct ProviderCard: View {
             && provider.windows.contains(where: { $0.remainingPercent != nil })
     }
 
-    /// 采用 Codex 式双窗口（多行进度）布局的服务商：Kimi Code 和 MiniMax Token Plan
-    /// 都和 Codex 一样同时提供「5 小时滚动 + 7 天/本周」两个窗口，需并排展示而非只显示最紧的那一行。
-    private static let multiWindowProviderIds: Set<String> = ["codex", "kimi", "minimax"]
+    /// 采用 Codex 式双窗口（多行进度）布局的服务商：Kimi Code、MiniMax Token Plan、GLM Coding Plan
+    /// 都和 Codex 一样同时提供两个限额窗口，需并排展示而非只显示最紧的那一行。
+    private static let multiWindowProviderIds: Set<String> = ["codex", "kimi", "minimax", "glm"]
+
+    /// 耗尽预警配色：顶层 remainingPercent 是所有窗口里最小的一个，
+    /// 找到拥有这个百分比的窗口（优先带重置时间的），用它的标签推断窗口时长。
+    private var paceWindowLabel: String? {
+        guard let target = provider.remainingPercent else { return nil }
+        let candidates = provider.windows.filter { $0.remainingPercent != nil }
+        guard !candidates.isEmpty else { return nil }
+        return candidates.first { $0.remainingPercent == target && $0.resetAt != nil }?.label
+            ?? candidates.first { $0.remainingPercent == target }?.label
+            ?? candidates.first?.label
+    }
 
     private var shouldShowStatusBadge: Bool {
         switch provider.status {

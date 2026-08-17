@@ -299,6 +299,32 @@ extension ProviderAuthManager {
         deduplicated(factoryAPIKeyCandidates())
     }
 
+    internal static func glmCandidates() -> [ProviderAuthCandidate] {
+        let credentials = GlmProvider.discoverLocalCredentials()
+        let candidates = credentials.map { local -> ProviderAuthCandidate in
+            let fingerprint = tokenFingerprint(local.authToken)
+            let domainLabel = local.baseURL
+                .replacingOccurrences(of: "https://", with: "")
+                .replacingOccurrences(of: "http://", with: "")
+            return ProviderAuthCandidate(
+                id: "glm:\(fingerprint)",
+                providerId: "glm",
+                sourceIdentifier: "claude-settings:\(fingerprint)",
+                sessionFingerprint: fingerprint,
+                title: "GLM · \(domainLabel)",
+                subtitle: "~/.claude/settings.json",
+                detail: compactDetail(parts: [maskedSecret(local.authToken), domainLabel]),
+                modifiedAt: nil,
+                authMethod: .apiKey,
+                credentialValue: local.authToken,
+                sourcePath: nil,
+                shouldCopyFile: false,
+                identityScope: .accountScoped
+            )
+        }
+        return deduplicated(candidates)
+    }
+
     /// 发现官方 FACTORY_API_KEY（fk-…）。CLI 文档建议把它写进 shell profile（~/.zshrc 等）或
     /// 作为环境变量，因此这里扫描环境变量与常见 profile 文件，作为 .apiKey 候选呈现。
     /// 注意：GUI 应用通常不继承交互式 shell 的环境变量，所以多数情况下要靠 profile 扫描或手动粘贴。

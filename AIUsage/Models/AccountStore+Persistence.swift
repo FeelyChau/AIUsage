@@ -3,7 +3,7 @@ import Combine
 import QuotaBackend
 import os.log
 
-internal let accountPersistenceLog = Logger(subsystem: "com.aiusage.desktop", category: "AccountPersistence")
+internal let accountPersistenceLog = Logger(subsystem: "com.charge.macos", category: "AccountPersistence")
 
 /// Single source of truth for account identity / dedup rules.
 ///
@@ -414,7 +414,7 @@ actor AccountRegistryRefreshWorker {
             lastPersistedRevision = revision
             lastPersistedAccounts = accounts
         } catch {
-            Logger(subsystem: "com.aiusage.desktop", category: "AccountPersistence").error(
+            Logger(subsystem: "com.charge.macos", category: "AccountPersistence").error(
                 "Failed to persist account registry from background refresh worker (state kept in memory): \(String(describing: error), privacy: .public)"
             )
         }

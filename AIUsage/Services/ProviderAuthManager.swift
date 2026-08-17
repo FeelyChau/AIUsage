@@ -9,8 +9,8 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect a Cursor account",
                 titleZh: "连接 Cursor 账号",
-                summaryEn: "Sign in inside the embedded browser and AIUsage will start monitoring that Cursor account immediately.",
-                summaryZh: "直接在内置浏览器里登录，AIUsage 会立刻开始监控这个 Cursor 账号。",
+                summaryEn: "Sign in inside the embedded browser and Charge will start monitoring that Cursor account immediately.",
+                summaryZh: "直接在内置浏览器里登录，Charge 会立刻开始监控这个 Cursor 账号。",
                 launchActions: [],
                 supportsEmbeddedWebLogin: true
             )
@@ -18,15 +18,15 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect a Codex account",
                 titleZh: "连接 Codex 账号",
-                summaryEn: "AIUsage can start an isolated ChatGPT sign-in just for this Codex account, show the official OpenAI page inside the app, and save the finished login as a separate monitored account automatically.",
-                summaryZh: "AIUsage 会为这个 Codex 账号启动一条隔离的 ChatGPT 登录流程，在应用内展示 OpenAI 官方登录页，并在完成后自动保存成独立的监控账号。",
+                summaryEn: "Charge can start an isolated ChatGPT sign-in just for this Codex account, show the official OpenAI page inside the app, and save the finished login as a separate monitored account automatically.",
+                summaryZh: "Charge 会为这个 Codex 账号启动一条隔离的 ChatGPT 登录流程，在应用内展示 OpenAI 官方登录页，并在完成后自动保存成独立的监控账号。",
                 launchActions: [
                     ProviderAuthLaunchAction(
                         id: "codex-login",
                         titleEn: "Continue with ChatGPT",
                         titleZh: "使用 ChatGPT 继续",
-                        subtitleEn: "AIUsage opens the official OpenAI sign-in page in a secure window and connects the account automatically after login.",
-                        subtitleZh: "AIUsage 会在安全窗口中打开 OpenAI 官方登录页，并在登录完成后自动接入这个账号。",
+                        subtitleEn: "Charge opens the official OpenAI sign-in page in a secure window and connects the account automatically after login.",
+                        subtitleZh: "Charge 会在安全窗口中打开 OpenAI 官方登录页，并在登录完成后自动接入这个账号。",
                         kind: .runTerminal(command: "codex login")
                     ),
                     ProviderAuthLaunchAction(
@@ -44,8 +44,8 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect a GitHub Copilot account",
                 titleZh: "连接 GitHub Copilot 账号",
-                summaryEn: "Sign in with your GitHub account. AIUsage opens the official GitHub authorization page in your browser and connects the account automatically after you approve.",
-                summaryZh: "使用 GitHub 账号登录。AIUsage 会在浏览器中打开 GitHub 官方授权页，你确认后即自动接入。",
+                summaryEn: "Sign in with your GitHub account. Charge opens the official GitHub authorization page in your browser and connects the account automatically after you approve.",
+                summaryZh: "使用 GitHub 账号登录。Charge 会在浏览器中打开 GitHub 官方授权页，你确认后即自动接入。",
                 launchActions: [
                     ProviderAuthLaunchAction(
                         id: "copilot-gh-login",
@@ -62,8 +62,8 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect an Antigravity account",
                 titleZh: "连接 Antigravity 账号",
-                summaryEn: "Sign in with your Google account. AIUsage will also detect any existing Antigravity IDE session below.",
-                summaryZh: "使用 Google 账号登录。AIUsage 也会在下方检测已有的 Antigravity IDE 会话。",
+                summaryEn: "Sign in with your Google account. Charge will also detect any existing Antigravity IDE session below.",
+                summaryZh: "使用 Google 账号登录。Charge 也会在下方检测已有的 Antigravity IDE 会话。",
                 launchActions: [
                     ProviderAuthLaunchAction(
                         id: "antigravity-login",
@@ -88,8 +88,8 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect a Kiro account",
                 titleZh: "连接 Kiro 账号",
-                summaryEn: "Sign in with your Google, GitHub, Builder ID, or organization account. AIUsage opens the Kiro sign-in page in your browser and connects automatically after you approve.",
-                summaryZh: "使用 Google、GitHub、Builder ID 或组织账号登录。AIUsage 会在浏览器中打开 Kiro 登录页，你确认后即自动接入。",
+                summaryEn: "Sign in with your Google, GitHub, Builder ID, or organization account. Charge opens the Kiro sign-in page in your browser and connects automatically after you approve.",
+                summaryZh: "使用 Google、GitHub、Builder ID 或组织账号登录。Charge 会在浏览器中打开 Kiro 登录页，你确认后即自动接入。",
                 launchActions: [
                     ProviderAuthLaunchAction(
                         id: "kiro-login",
@@ -114,8 +114,17 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect a Kimi Code account",
                 titleZh: "连接 Kimi Code 账号",
-                summaryEn: "Paste a Kimi Code API key (sk-…) created in the Kimi Code Console. AIUsage tracks the same weekly and rolling rate-limit windows the `/usage` command shows. Local ~/.kimi keys are detected automatically.",
-                summaryZh: "粘贴在 Kimi Code 控制台创建的 API Key（sk-…）。AIUsage 会监控与 `/usage` 命令一致的本周用量和滚动频控窗口。若本机 ~/.kimi 已有 Key 会自动检测。",
+                summaryEn: "Paste a Kimi Code API key (sk-…) created in the Kimi Code Console. Charge tracks the same weekly and rolling rate-limit windows the `/usage` command shows. Local ~/.kimi keys are detected automatically.",
+                summaryZh: "粘贴在 Kimi Code 控制台创建的 API Key（sk-…）。Charge 会监控与 `/usage` 命令一致的本周用量和滚动频控窗口。若本机 ~/.kimi 已有 Key 会自动检测。",
+                launchActions: [],
+                supportsEmbeddedWebLogin: false
+            )
+        case "glm":
+            return ProviderAuthPlan(
+                titleEn: "Connect a GLM Coding Plan account",
+                titleZh: "连接 GLM Coding Plan 账号",
+                summaryEn: "Paste your ANTHROPIC_AUTH_TOKEN below. Charge reads the official /api/monitor/usage/quota/limit endpoint and tracks both the 5-hour rolling token window and the monthly MCP tool cap. Tokens from ~/.claude/settings.json with ANTHROPIC_BASE_URL pointing to bigmodel.cn or api.z.ai are detected automatically.",
+                summaryZh: "在下方粘贴 ANTHROPIC_AUTH_TOKEN。Charge 调用官方 /api/monitor/usage/quota/limit 接口，同时追踪 5 小时滚动 Token 窗口与月度 MCP 工具配额。若 ~/.claude/settings.json 中 ANTHROPIC_BASE_URL 指向 bigmodel.cn 或 api.z.ai 会自动检测。",
                 launchActions: [],
                 supportsEmbeddedWebLogin: false
             )
@@ -123,8 +132,8 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect a MiniMax Token Plan account",
                 titleZh: "连接 MiniMax Token Plan 账号",
-                summaryEn: "Paste your Subscription Key (sk-cp-…) from platform.minimaxi.com → Subscription. AIUsage reads the official `/token_plan/remains` endpoint and tracks both the 5-hour rolling and weekly windows. The pay-as-you-go sk-… keys do not work here.",
-                summaryZh: "在下方粘贴订阅 Key（sk-cp-…）。在「平台 → 订阅管理 / Token Plan」可以查看。AIUsage 调用官方 `/token_plan/remains`，同时追踪 5 小时滚动窗口和周窗口。注意按量付费的 sk-… Key 在这里不可用。",
+                summaryEn: "Paste your Subscription Key (sk-cp-…) from platform.minimaxi.com → Subscription. Charge reads the official `/token_plan/remains` endpoint and tracks both the 5-hour rolling and weekly windows. The pay-as-you-go sk-… keys do not work here.",
+                summaryZh: "在下方粘贴订阅 Key（sk-cp-…）。在「平台 → 订阅管理 / Token Plan」可以查看。Charge 调用官方 `/token_plan/remains`，同时追踪 5 小时滚动窗口和周窗口。注意按量付费的 sk-… Key 在这里不可用。",
                 launchActions: [],
                 supportsEmbeddedWebLogin: false
             )
@@ -132,15 +141,15 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect a Gemini CLI account",
                 titleZh: "连接 Gemini CLI 账号",
-                summaryEn: "AIUsage opens Gemini's official Google sign-in in your browser, receives the OAuth callback itself, and saves that account as a monitored Gemini CLI login automatically.",
-                summaryZh: "AIUsage 会直接在浏览器中打开 Gemini 官方 Google 登录页，自己接收 OAuth 回调，并把这个账号自动保存成可监控的 Gemini CLI 登录。",
+                summaryEn: "Charge opens Gemini's official Google sign-in in your browser, receives the OAuth callback itself, and saves that account as a monitored Gemini CLI login automatically.",
+                summaryZh: "Charge 会直接在浏览器中打开 Gemini 官方 Google 登录页，自己接收 OAuth 回调，并把这个账号自动保存成可监控的 Gemini CLI 登录。",
                 launchActions: [
                     ProviderAuthLaunchAction(
                         id: "gemini-login",
                         titleEn: "Continue with Google",
                         titleZh: "使用 Google 继续",
-                        subtitleEn: "AIUsage opens the official Google sign-in in your browser and connects the Gemini CLI account automatically after authorization.",
-                        subtitleZh: "AIUsage 会在浏览器中打开 Google 官方登录页，并在授权完成后自动接入这个 Gemini CLI 账号。",
+                        subtitleEn: "Charge opens the official Google sign-in in your browser and connects the Gemini CLI account automatically after authorization.",
+                        subtitleZh: "Charge 会在浏览器中打开 Google 官方登录页，并在授权完成后自动接入这个 Gemini CLI 账号。",
                         kind: .runTerminal(command: "gemini")
                     ),
                     ProviderAuthLaunchAction(
@@ -167,8 +176,8 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect a Warp account",
                 titleZh: "连接 Warp 账号",
-                summaryEn: "Warp usage is read automatically from the local app cache. Just sign in inside the Warp terminal and AIUsage will detect it.",
-                summaryZh: "Warp 用量数据从本地应用缓存自动读取。只需在 Warp 终端中登录，AIUsage 即可自动检测。",
+                summaryEn: "Warp usage is read automatically from the local app cache. Just sign in inside the Warp terminal and Charge will detect it.",
+                summaryZh: "Warp 用量数据从本地应用缓存自动读取。只需在 Warp 终端中登录，Charge 即可自动检测。",
                 launchActions: [
                     ProviderAuthLaunchAction(
                         id: "warp-open",
@@ -201,8 +210,8 @@ enum ProviderAuthManager {
             return ProviderAuthPlan(
                 titleEn: "Connect account",
                 titleZh: "连接账号",
-                summaryEn: "Finish the provider's normal sign-in flow first, then AIUsage can connect and monitor that account.",
-                summaryZh: "先完成服务商自己的正常登录流程，之后 AIUsage 才能连接并监控这个账号。",
+                summaryEn: "Finish the provider's normal sign-in flow first, then Charge can connect and monitor that account.",
+                summaryZh: "先完成服务商自己的正常登录流程，之后 Charge 才能连接并监控这个账号。",
                 launchActions: [],
                 supportsEmbeddedWebLogin: false
             )
@@ -260,6 +269,8 @@ enum ProviderAuthManager {
             rawCandidates = geminiCandidates()
         case "droid":
             rawCandidates = droidCandidates()
+        case "glm":
+            rawCandidates = glmCandidates()
         default:
             // minimax 当前仅手动粘贴 sk-cp-… key，没有本地配置可扫描，走 default。
             rawCandidates = []

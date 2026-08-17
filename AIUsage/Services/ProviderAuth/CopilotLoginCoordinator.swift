@@ -125,8 +125,8 @@ final class CopilotLoginCoordinator: ObservableObject {
 
             phase = .waitingForBrowser
             outputSummary = L(
-                "Enter the code in your browser to authorize AIUsage.",
-                "在浏览器中输入验证码以授权 AIUsage。"
+                "Enter the code in your browser to authorize Charge.",
+                "在浏览器中输入验证码以授权 Charge。"
             )
 
             if let verificationURL {

@@ -24,37 +24,14 @@ public final class QuotaHTTPServer: @unchecked Sendable {
     let host: String
     let port: Int
     let engine = ProviderEngine()
-    var proxyService: ClaudeProxyService?
-    var proxyConfig: ClaudeProxyConfiguration?
-    var codexProxyService: CodexProxyService?
-    var codexConfig: CodexProxyConfiguration?
-    var httpsConfig: HTTPSConfig?
     private let lifecycleQueue = DispatchQueue(label: "com.aiusage.quotaserver.lifecycle")
     private var ipv4Listener: NWListener?
     private var ipv6Listener: NWListener?
-    private var httpsListener: NWListener?
     private var stopContinuation: CheckedContinuation<Void, Never>?
 
-    var isPassthrough: Bool { proxyConfig?.mode == .anthropicPassthrough }
-
-    public init(
-        host: String,
-        port: Int,
-        proxyConfig: ClaudeProxyConfiguration? = nil,
-        codexConfig: CodexProxyConfiguration? = nil,
-        httpsConfig: HTTPSConfig? = nil
-    ) {
+    public init(host: String, port: Int) {
         self.host = host
         self.port = port
-        self.proxyConfig = proxyConfig
-        self.codexConfig = codexConfig
-        self.httpsConfig = httpsConfig
-        if let config = proxyConfig, config.enabled, config.mode == .openaiConvert {
-            self.proxyService = try? ClaudeProxyService(configuration: config)
-        }
-        if let codexConfig, codexConfig.enabled, codexConfig.mode == .openaiConvert {
-            self.codexProxyService = try? CodexProxyService(configuration: codexConfig)
-        }
     }
 
     deinit {
@@ -76,39 +53,26 @@ public final class QuotaHTTPServer: @unchecked Sendable {
         let listener4 = try await startIPv4Listener(host: nwHost, port: nwPort)
         let (listener6, ipv6Active) = startIPv6Listener(port: nwPort)
 
-        var tlsListener: NWListener?
-        if let httpsConfig {
-            do {
-                tlsListener = try await startHTTPSListener(config: httpsConfig, host: nwHost)
-            } catch {
-                httpLog.error("HTTPS listener failed to start: \(error.localizedDescription, privacy: .public)")
-                throw error
-            }
-        }
-
         lifecycleQueue.sync {
             ipv4Listener = listener4
             ipv6Listener = listener6
-            httpsListener = tlsListener
         }
 
-        logStartup(ipv6Active: ipv6Active, httpsPort: tlsListener != nil ? httpsConfig?.port : nil)
+        logStartup(ipv6Active: ipv6Active)
     }
 
     public func stop() {
-        let state = lifecycleQueue.sync { () -> (NWListener?, NWListener?, NWListener?, CheckedContinuation<Void, Never>?) in
-            let currentState = (ipv4Listener, ipv6Listener, httpsListener, stopContinuation)
+        let state = lifecycleQueue.sync { () -> (NWListener?, NWListener?, CheckedContinuation<Void, Never>?) in
+            let currentState = (ipv4Listener, ipv6Listener, stopContinuation)
             ipv4Listener = nil
             ipv6Listener = nil
-            httpsListener = nil
             stopContinuation = nil
             return currentState
         }
 
         state.0?.cancel()
         state.1?.cancel()
-        state.2?.cancel()
-        state.3?.resume()
+        state.2?.resume()
     }
 
     public func run() async throws {
@@ -210,9 +174,8 @@ public final class QuotaHTTPServer: @unchecked Sendable {
         continuation?.resume()
     }
 
-    private func logStartup(ipv6Active: Bool, httpsPort: Int? = nil) {
-        var proto = ipv6Active ? "(IPv4 + IPv6)" : "(IPv4)"
-        if let httpsPort { proto += " + HTTPS:\(httpsPort)" }
+    private func logStartup(ipv6Active: Bool) {
+        let proto = ipv6Active ? "(IPv4 + IPv6)" : "(IPv4)"
         httpLog.info("QuotaServer listening on \(self.host):\(self.port) \(proto)")
         httpLog.info("Endpoints:")
         httpLog.info("  GET /api/dashboard")
@@ -220,20 +183,6 @@ public final class QuotaHTTPServer: @unchecked Sendable {
         httpLog.info("  GET /api/providers")
         httpLog.info("  GET /api/health")
         httpLog.info("  GET /health")
-        if self.proxyService != nil {
-            httpLog.info("  POST /v1/messages (Claude Proxy - OpenAI Convert)")
-            httpLog.info("  POST /v1/messages/count_tokens (Claude Proxy)")
-            httpLog.info("  GET /v1/files (Claude Proxy)")
-            httpLog.info("  POST /v1/files (Claude Proxy)")
-            httpLog.info("  GET /v1/files/:id (Claude Proxy)")
-            httpLog.info("  DELETE /v1/files/:id (Claude Proxy)")
-        }
-        if self.isPassthrough {
-            httpLog.info("  POST /v1/messages (Anthropic Passthrough)")
-        }
-        if self.codexProxyService != nil {
-            httpLog.info("  POST /v1/responses (Codex Proxy - OpenAI Convert)")
-        }
     }
 
     // MARK: - Connection Handling
@@ -246,41 +195,6 @@ public final class QuotaHTTPServer: @unchecked Sendable {
         }
 
         let request = parseHTTPRequest(requestData)
-        let cleanPath = request.path.split(separator: "?").first.map(String.init) ?? request.path
-
-        if request.method == "POST",
-           cleanPath == "/v1/messages" || cleanPath.hasPrefix("/v1/messages/") {
-            if isPassthrough && cleanPath != "/v1/messages/count_tokens" {
-                await handlePassthroughProxy(connection, request: request)
-                return
-            }
-            if proxyService != nil {
-                let isStreaming: Bool
-                if let json = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any] {
-                    isStreaming = json["stream"] as? Bool ?? false
-                } else {
-                    isStreaming = false
-                }
-                if isStreaming {
-                    await handleStreamingProxy(connection, request: request)
-                    return
-                }
-            }
-        }
-
-        if request.method == "POST", cleanPath == "/v1/responses", codexProxyService != nil {
-            let isStreaming: Bool
-            if let json = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any] {
-                isStreaming = json["stream"] as? Bool ?? false
-            } else {
-                isStreaming = false
-            }
-            if isStreaming {
-                await handleCodexStreamingProxy(connection, request: request)
-                return
-            }
-        }
-
         let response = await routeRequest(request)
         await sendResponse(connection, response: response)
         connection.cancel()
@@ -310,40 +224,6 @@ public final class QuotaHTTPServer: @unchecked Sendable {
                 headers: corsHeaders
             )
 
-        // MARK: - Claude Proxy Endpoints
-
-        case ("POST", "/v1/messages"):
-            return await handleMessagesEndpoint(request: request, headers: corsHeaders)
-
-        // MARK: - Codex Proxy Endpoint
-
-        case ("POST", "/v1/responses"):
-            return await handleCodexResponsesEndpoint(request: request, headers: corsHeaders)
-
-        case ("GET", "/v1/models") where codexProxyService != nil:
-            return await handleCodexModelsEndpoint(request: request, headers: corsHeaders)
-
-        case ("POST", "/v1/messages/count_tokens"):
-            return await handleCountTokensEndpoint(request: request, headers: corsHeaders)
-
-        case ("GET", "/v1/files"):
-            return await handleListFilesEndpoint(request: request, queryItems: queryItems, headers: corsHeaders)
-
-        case ("POST", "/v1/files"):
-            return await handleCreateFileEndpoint(request: request, headers: corsHeaders)
-
-        case ("GET", _) where path.hasPrefix("/v1/files/"):
-            return await handleFileSubresourceEndpoint(request: request, path: path, headers: corsHeaders)
-
-        case ("DELETE", _) where path.hasPrefix("/v1/files/"):
-            return await handleDeleteFileEndpoint(request: request, path: path, headers: corsHeaders)
-
-        case ("POST", "/api/event_logging/batch"):
-            if isPassthrough {
-                return await forwardPassthrough(request: request, path: "/api/event_logging/batch")
-            }
-            return await handleEventLoggingEndpoint(request: request, headers: corsHeaders)
-
         case ("GET", "/api/providers"):
             let providers = ProviderRegistry.allProviders().map { ["id": $0.id, "displayName": $0.displayName, "description": $0.description] }
             return jsonResponse(providers, headers: corsHeaders)
@@ -368,34 +248,6 @@ public final class QuotaHTTPServer: @unchecked Sendable {
         default:
             return jsonResponse(["error": "Not found"], status: 404, headers: corsHeaders)
         }
-    }
-
-    // MARK: - Error Helpers
-
-    func claudeErrorResponse(type: String, message: String, status: Int, headers: [String: String]) -> HTTPResponse {
-        let errorJSON = "{\"type\":\"error\",\"error\":{\"type\":\(escapeJSON(type)),\"message\":\(escapeJSON(message))}}"
-        var h = headers
-        h["Content-Type"] = "application/json"
-        h["Content-Length"] = "\(errorJSON.utf8.count)"
-        return HTTPResponse(status: status, headers: h, body: errorJSON)
-    }
-
-    func escapeJSON(_ string: String) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: [string]),
-              let json = String(data: data, encoding: .utf8),
-              json.count > 2 else {
-            let escaped = string
-                .replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "\"", with: "\\\"")
-                .replacingOccurrences(of: "\n", with: "\\n")
-                .replacingOccurrences(of: "\r", with: "\\r")
-                .replacingOccurrences(of: "\t", with: "\\t")
-            return "\"\(escaped)\""
-        }
-        // Strip outer [ and ] to get the quoted string
-        let start = json.index(after: json.startIndex)
-        let end = json.index(before: json.endIndex)
-        return String(json[start..<end])
     }
 
     // MARK: - HTTP Helpers
@@ -426,101 +278,6 @@ public final class QuotaHTTPServer: @unchecked Sendable {
             self.status = status
             self.headers = headers
             self.body = bodyData
-        }
-    }
-
-    // MARK: - Streaming Response
-
-    actor StreamingResponse {
-        let connection: NWConnection
-        private var headersSent = false
-
-        init(connection: NWConnection) {
-            self.connection = connection
-        }
-
-        func sendHeaders(status: Int, headers: [String: String]) async {
-            guard !headersSent else { return }
-            headersSent = true
-
-            let statusText = httpStatusText(status)
-            var h = headers
-            h["Transfer-Encoding"] = "chunked"
-
-            var headerLines = "HTTP/1.1 \(status) \(statusText)\r\n"
-            for (key, value) in h {
-                headerLines += "\(key): \(value)\r\n"
-            }
-            headerLines += "\r\n"
-
-            guard let data = headerLines.data(using: .utf8) else { return }
-            await sendRaw(data)
-        }
-
-        func sendSSEEvent(event: String?, data: String) async {
-            var message = ""
-            if let event {
-                message += "event: \(event)\n"
-            }
-            message += "data: \(data)\n\n"
-
-            guard let eventData = message.data(using: .utf8) else { return }
-            await sendChunkedFrame(eventData)
-        }
-
-        func sendChunk(_ text: String) async {
-            guard let data = text.data(using: .utf8) else { return }
-            await sendChunkedFrame(data)
-        }
-
-        func sendDataChunk(_ data: Data) async {
-            guard !data.isEmpty else { return }
-            await sendChunkedFrame(data)
-        }
-
-        func finish() async {
-            let terminator = Data("0\r\n\r\n".utf8)
-            await sendRaw(terminator)
-
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in
-                    continuation.resume()
-                })
-            }
-            connection.cancel()
-        }
-
-        nonisolated func close() {
-            connection.cancel()
-        }
-
-        private func sendChunkedFrame(_ body: Data) async {
-            let sizeHex = String(body.count, radix: 16)
-            var frame = Data("\(sizeHex)\r\n".utf8)
-            frame.append(body)
-            frame.append(Data("\r\n".utf8))
-            await sendRaw(frame)
-        }
-
-        private func sendRaw(_ data: Data) async {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                connection.send(content: data, completion: .contentProcessed { _ in
-                    continuation.resume()
-                })
-            }
-        }
-
-        private func httpStatusText(_ code: Int) -> String {
-            [
-                200: "OK",
-                204: "No Content",
-                400: "Bad Request",
-                401: "Unauthorized",
-                404: "Not Found",
-                500: "Internal Server Error",
-                501: "Not Implemented",
-                503: "Service Unavailable",
-            ][code] ?? "OK"
         }
     }
 

@@ -5,6 +5,10 @@ struct QuotaIndicatorView: View {
     let remainingPercent: Double
     let accentColor: Color
     var resetAt: String?
+    /// 耗尽预警配色模式下用于推断窗口时长的窗口标签（如 "5h Window"）。
+    var windowLabel: String? = nil
+    /// 服务商页开关：是否用「剩余额度 vs 剩余时间」预测色替代常规档位色。
+    var paceModeEnabled: Bool = false
 
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var settings: AppSettings
@@ -47,7 +51,20 @@ struct QuotaIndicatorView: View {
         SharedFormatters.parseISO8601(value)
     }
 
+    /// 耗尽预警配色：可评估时返回预测档位，否则 nil（回退常规配色）。
+    private var paceLevel: QuotaPaceLevel? {
+        guard paceModeEnabled else { return nil }
+        return QuotaPaceEvaluator.level(
+            remainingPercent: clampedRemaining,
+            windowLabel: windowLabel,
+            resetAt: resetAt
+        )
+    }
+
     private var riskColor: Color {
+        if let paceLevel {
+            return paceLevel.solidColor
+        }
         switch clampedRemaining {
         case 70...:
             return Color(red: 0.15, green: 0.78, blue: 0.40)
@@ -67,6 +84,9 @@ struct QuotaIndicatorView: View {
     }
 
     private var semanticGradientColors: [Color] {
+        if let paceLevel {
+            return paceLevel.gradientColors
+        }
         switch clampedRemaining {
         case 70...:
             return [

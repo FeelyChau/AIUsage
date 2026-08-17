@@ -235,9 +235,9 @@ struct ProviderData: Identifiable, Codable, Sendable {
     let workspaceLabel: String?
     let headline: Headline
     let metrics: [Metric]
-    let windows: [QuotaWindow]
+    var windows: [QuotaWindow]
     let remainingPercent: Double?
-    let nextResetAt: String?
+    var nextResetAt: String?
     let nextResetLabel: String?
     let spotlight: String?
     let models: [ModelInfo]?
@@ -378,7 +378,7 @@ struct QuotaWindow: Identifiable, Codable, Sendable {
     let usedPercent: Double?
     let value: String
     let note: String
-    let resetAt: String?
+    var resetAt: String?
     
     var id: String { label }
     

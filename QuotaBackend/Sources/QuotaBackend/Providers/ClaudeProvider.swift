@@ -1,18 +1,17 @@
 import Foundation
 
 // MARK: - Claude Provider
-// Claude Code 用量统计的唯一数据源 = 代理用量永久日归档（成本逐条冻结、不可篡改、
-// 支持同模型不同节点不同价）。本类只读 App 侧 ProxyUsageArchiveStore 写出的 JSON，
-// 复用既有聚合 / 时间线辅助构建 ProviderUsage。
-// 数据来源: ~/.config/aiusage/usage-archive/proxy-usage-claude-v1.json（见 ClaudeProvider+ProxyArchive）
-// 注: 旧的本地 JSONL 扫描管线（+Scanning/+Discovery/+FileParsing/+ArchiveStore/定价表）已停用，待清理。
+// Claude Code 用量统计：直接扫描本地 `~/.claude/projects/**/*.jsonl` 日志，
+// 提取每条 assistant 消息的 `message.usage`（input_tokens / output_tokens /
+// cache_creation_input_tokens / cache_read_input_tokens）并按 model 聚合到天。
+// 注：代理相关的归档已停用，统计口径统一为本地 JSONL token 用量（无定价信息，
+//     成本列保持 0；下游 UI 仍按 token / cache 命中率 / 趋势展示）。
 
 public struct ClaudeProvider: ProviderFetcher {
     public let id = "claude"
     public let displayName = "Claude Code"
-    public let description = "Claude proxy usage archive token and cost ledger"
+    public let description = "Local Claude Code JSONL token usage (no pricing)"
 
-    /// 归档为空时的回退天数（用于 trailing 时间线长度）。
     static let defaultScanDays = 30
 
     let homeDirectory: String
@@ -26,11 +25,9 @@ public struct ClaudeProvider: ProviderFetcher {
 
     public func fetchUsage() async throws -> ProviderUsage {
         let now = Date()
-
-        // 唯一数据源：代理用量永久日归档（成本逐条冻结、不可篡改、支持同模型不同节点不同价）。
-        let archivedDays = loadProxyUsageDays()
+        let archivedDays = scanLocalJSONLUsage()
         guard !archivedDays.isEmpty else {
-            throw ProviderError("no_usage_data", "No proxy usage recorded for Claude Code yet")
+            throw ProviderError("no_usage_data", "No Claude Code JSONL usage found")
         }
 
         let todayKey = dayKey(now)
@@ -42,7 +39,7 @@ public struct ClaudeProvider: ProviderFetcher {
         let currentMonth = aggregateDays(archivedDays) { $0.hasPrefix(monthKey) }
         let overall = aggregateDays(archivedDays) { _ in true }
         let archiveDayCount = archivedDayCount(archivedDays, now: now, fallback: max(archivedDays.count, Self.defaultScanDays))
-        let overallRangeLabel = archivedRangeLabel(archivedDays, fallback: "All proxy history")
+        let overallRangeLabel = archivedRangeLabel(archivedDays, fallback: "All JSONL history")
 
         var extra: [String: AnyCodable] = [:]
         extra["today.estimatedCostUsd"] = AnyCodable(roundUsd(today.estimatedCostUsd))
@@ -57,12 +54,9 @@ public struct ClaudeProvider: ProviderFetcher {
         extra["currentMonth.totalTokens"] = AnyCodable(currentMonth.totalTokens)
         extra["currentMonth.key"] = AnyCodable(monthKey)
 
-        // 代理日归档无小时粒度，hourly 留空；热力图与统计页按日呈现。
         extra["timeline.hourly"] = AnyCodable([AnyCodable]())
         extra["timeline.daily"] = AnyCodable(encodeTimeline(trailingDailyTimeline(bucketsByDay: archivedDays, now: now, dayCount: archiveDayCount)))
 
-        // 仅看「今天」：历史日的 0 成本（旧模型名/当时未配价）不应永久纠缠——成本历史不可篡改，
-        // 只提示当前仍在产生「有 token 但 cost==0」流量的模型，引导用户给当前节点配价。
         let unpricedModels = today.unpricedModels
         extra["overall.estimatedCostUsd"] = AnyCodable(roundUsd(overall.estimatedCostUsd))
         extra["overall.totalTokens"] = AnyCodable(overall.totalTokens)
@@ -90,8 +84,7 @@ public struct ClaudeProvider: ProviderFetcher {
         extra["timeline.byModel"] = AnyCodable(modelTimelines)
 
         var usage = ProviderUsage(provider: id, label: displayName, extra: extra)
-        usage.source = SourceInfo(mode: "auto", type: "claude-proxy-usage")
+        usage.source = SourceInfo(mode: "auto", type: "claude-jsonl-local")
         return usage
     }
-
 }

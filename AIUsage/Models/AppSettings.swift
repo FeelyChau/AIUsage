@@ -8,8 +8,6 @@ enum AppSection: String, Hashable {
     case dashboard
     case providers
     case costTracking
-    case proxyManagement
-    case codexProxyManagement
     case inbox
     case settings
 }
@@ -103,15 +101,7 @@ enum DefaultsKey {
     static let menuBarPinnedQuotaAccountIds = "menuBarPinnedQuotaAccountIds"
     static let menuBarPinnedCostSourceIds = "menuBarPinnedCostSourceIds"
     static let menuBarCostSourceConfigs = "menuBarCostSourceConfigs"
-    static let proxyActivatedConfigId = "proxyActivatedConfigId"
-    static let proxyActivatedCodexConfigId = "proxyActivatedCodexConfigId"
-    static let proxyAutoRestoreOnLaunch = "proxyAutoRestoreOnLaunch"
-    static let proxyOnlyRunningIds = "proxyOnlyRunningIds"
-    static let proxyConnectivityResults = "proxyConnectivityResults"
-    static let proxyConfigurations = "proxyConfigurations"
-    static let proxyLogRetentionDays = "proxyLogRetentionDays"
-    static let proxyLogs = "proxyLogs"
-    static let proxyStatistics = "proxyStatistics"
+    static let glmWindowStartById = "glmWindowStartById"
     static let proxyStatsChartRange = "proxyStatsChartRange"
     static let proxyStatsMetric = "proxyStatsMetric"
     static let proxyStatsPeriod = "proxyStatsPeriod"
@@ -119,6 +109,7 @@ enum DefaultsKey {
     static let proxyStatsTrack = "proxyStatsTrack"
     static let quotaIndicatorMetric = "quotaIndicatorMetric"
     static let quotaIndicatorStyle = "quotaIndicatorStyle"
+    static let quotaPaceColorProviderIds = "quotaPaceColorProviderIds"
     static let readAlertIds = "readAlertIds"
     static let remoteHost = "remoteHost"
     static let remotePort = "remotePort"
@@ -169,6 +160,10 @@ final class AppSettings: ObservableObject {
     @Published var quotaIndicatorStyle: CardQuotaIndicatorStyle = CardQuotaIndicatorStyle(rawValue: UserDefaults.standard.string(forKey: DefaultsKey.quotaIndicatorStyle) ?? "") ?? .bar
     @Published var quotaIndicatorMetric: CardQuotaIndicatorMetric = CardQuotaIndicatorMetric(rawValue: UserDefaults.standard.string(forKey: DefaultsKey.quotaIndicatorMetric) ?? "") ?? .remaining
 
+    /// 启用了「耗尽预警配色」的服务商（providerId 集合）。
+    /// 开启后该服务商所有百分比颜色按「剩余额度 vs 剩余时间」预测是否会用尽，而非单纯看剩余额度档位。
+    @Published var quotaPaceColorProviderIds: Set<String> = Set(UserDefaults.standard.stringArray(forKey: DefaultsKey.quotaPaceColorProviderIds) ?? [])
+
     @Published var claudeCodeDailyThreshold: Double = {
         let defaults = UserDefaults.standard
         let storedValue = defaults.object(forKey: DefaultsKey.claudeCodeDailyThreshold) != nil
@@ -201,8 +196,32 @@ final class AppSettings: ObservableObject {
         return decoded
     }()
 
+    /// GLM 的 5 小时滚动 Token 窗口接口不返回重置时间，App 端按 `ProviderData.id`
+    /// 记录「剩余%从满额跳变为非满额」的窗口起点（epoch 秒），用于合成 resetAt。
+    @Published var glmWindowStartById: [String: Date] = {
+        guard let data = UserDefaults.standard.data(forKey: DefaultsKey.glmWindowStartById),
+              let decoded = try? JSONDecoder().decode([String: Double].self, from: data) else {
+            return [:]
+        }
+        return decoded.mapValues { Date(timeIntervalSince1970: $0) }
+    }()
+
     func costSourceConfig(for id: String) -> MenuBarCostSourceConfig {
         menuBarCostSourceConfigs[id] ?? .default
+    }
+
+    func isQuotaPaceColorEnabled(providerId: String) -> Bool {
+        quotaPaceColorProviderIds.contains(providerId)
+    }
+
+    func setQuotaPaceColor(enabled: Bool, providerId: String) {
+        var next = quotaPaceColorProviderIds
+        if enabled {
+            next.insert(providerId)
+        } else {
+            next.remove(providerId)
+        }
+        quotaPaceColorProviderIds = next
     }
 
     func setCostSourceConfig(_ config: MenuBarCostSourceConfig, for id: String) {
@@ -214,8 +233,6 @@ final class AppSettings: ObservableObject {
     @Published var backendMode: String = UserDefaults.standard.string(forKey: DefaultsKey.backendMode) ?? "local"
     @Published var remoteHost: String = UserDefaults.standard.string(forKey: DefaultsKey.remoteHost) ?? "127.0.0.1"
     @Published var remotePort: Int = UserDefaults.standard.integer(forKey: DefaultsKey.remotePort) == 0 ? 4318 : UserDefaults.standard.integer(forKey: DefaultsKey.remotePort)
-
-    @Published var proxyAutoRestoreOnLaunch: Bool = UserDefaults.standard.bool(forKey: DefaultsKey.proxyAutoRestoreOnLaunch)
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -247,6 +264,7 @@ final class AppSettings: ObservableObject {
         $language.dropFirst().sink { defaults.set($0, forKey: DefaultsKey.appLanguage) }.store(in: &cancellables)
         $quotaIndicatorStyle.dropFirst().sink { defaults.set($0.rawValue, forKey: DefaultsKey.quotaIndicatorStyle) }.store(in: &cancellables)
         $quotaIndicatorMetric.dropFirst().sink { defaults.set($0.rawValue, forKey: DefaultsKey.quotaIndicatorMetric) }.store(in: &cancellables)
+        $quotaPaceColorProviderIds.dropFirst().sink { defaults.set(Array($0).sorted(), forKey: DefaultsKey.quotaPaceColorProviderIds) }.store(in: &cancellables)
         $claudeCodeDailyThreshold.dropFirst().sink { defaults.set($0, forKey: DefaultsKey.claudeCodeDailyThreshold) }.store(in: &cancellables)
         $menuBarDisplayMode.dropFirst().sink { defaults.set($0.rawValue, forKey: DefaultsKey.menuBarDisplayMode) }.store(in: &cancellables)
         $menuBarMetricType.dropFirst().sink { defaults.set($0.rawValue, forKey: DefaultsKey.menuBarMetricType) }.store(in: &cancellables)
@@ -255,6 +273,11 @@ final class AppSettings: ObservableObject {
         $menuBarCostSourceConfigs.dropFirst().sink { configs in
             guard let data = try? JSONEncoder().encode(configs) else { return }
             defaults.set(data, forKey: DefaultsKey.menuBarCostSourceConfigs)
+        }.store(in: &cancellables)
+        $glmWindowStartById.dropFirst().sink { anchors in
+            let asDoubles = anchors.mapValues { $0.timeIntervalSince1970 }
+            guard let data = try? JSONEncoder().encode(asDoubles) else { return }
+            defaults.set(data, forKey: DefaultsKey.glmWindowStartById)
         }.store(in: &cancellables)
         $backendMode.dropFirst().sink { defaults.set($0, forKey: DefaultsKey.backendMode) }.store(in: &cancellables)
         $autoRefreshInterval.dropFirst().sink { [weak self] val in
@@ -277,7 +300,6 @@ final class AppSettings: ObservableObject {
             guard let self else { return }
             self.onRemoteSettingsChanged?("http://\(self.remoteHost):\(port)")
         }.store(in: &cancellables)
-        $proxyAutoRestoreOnLaunch.dropFirst().sink { defaults.set($0, forKey: DefaultsKey.proxyAutoRestoreOnLaunch) }.store(in: &cancellables)
     }
 
     static func normalizedAutoRefreshInterval(_ value: Int) -> Int {
