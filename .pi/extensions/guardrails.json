@@ -5,6 +5,10 @@
       {
         "kind": "directory",
         "path": "~/Applications"
+      },
+      {
+        "kind": "directory",
+        "path": "~/.pi"
       }
     ]
   },
